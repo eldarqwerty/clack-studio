@@ -1,0 +1,57 @@
+generator client {
+ provider = "prisma-client"
+ output = "../lib/generated"
+}
+datasource db {
+ provider = "sqlite"
+}
+model User {
+ id String @id @default(cuid())
+ name String
+ email String @unique
+ passwordHash String
+ official Boolean @default(false)
+ createdAt DateTime @default(now())
+ sessions Session[]
+ builds KeyboardBuild[]
+ results TypingResult[]
+ likes Like[]
+}
+model Session {
+ id String @id
+ userId String
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ expires DateTime
+}
+model KeyboardBuild {
+ id String @id @default(cuid())
+ userId String
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ name String
+ configuration Json
+ isPublic Boolean @default(false)
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ likes Like[]
+ @@index([userId])
+ @@index([isPublic,createdAt])
+}
+model Like {
+ userId String
+ buildId String
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ build KeyboardBuild @relation(fields:[buildId],references:[id],onDelete:Cascade)
+ @@id([userId,buildId])
+}
+model TypingResult {
+ id String @id @default(cuid())
+ userId String
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ wpm Int
+ rawWpm Int
+ accuracy Float
+ duration Float
+ mode String
+ createdAt DateTime @default(now())
+ @@index([userId,createdAt])
+}

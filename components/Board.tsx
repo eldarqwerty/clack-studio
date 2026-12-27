@@ -1,0 +1,204 @@
+"use client";
+import { engravingFor } from "@/lib/legends";
+import type { Session } from "@/lib/session";
+import { memo, Component, ReactNode, useState, useEffect, useRef } from "react";
+import dynamic from "next/dynamic";
+import { Config, Key, boardFor, color } from "@/lib/board";
+import { keyDown, keyUp, pressed } from "@/lib/store";
+export type View =
+  "Studio" | "Top" | "Side" | "Isometric" | "Zoom in" | "Zoom out";
+export type Props = {
+  c: Config;
+  capture?: React.RefObject<(() => HTMLCanvasElement) | null>;
+  cinema?: Session["camera"];
+  scene?: Session["scene"];
+  hero?: boolean;
+  explosion?: number;
+  view?: { name: View };
+  onPick?: (k: Key) => void;
+  brush?: boolean;
+  selected?: string;
+  lux?: number;
+  lazy?: boolean;
+  scroll?: { current: number };
+  onFail?: () => void;
+};
+export function Preview({
+  c,
+  interactive = false,
+}: {
+  c: Config;
+  interactive?: boolean;
+}) {
+  const { width: w, depth: d, keys } = boardFor(c.size);
+  const [, repaint] = useState(0);
+  useEffect(() => {
+    if (interactive) {
+      const draw = () => repaint((x) => x + 1);
+      window.addEventListener("clack", draw);
+      return () => window.removeEventListener("clack", draw);
+    }
+  }, [interactive]);
+  return (
+    <svg
+      viewBox={[-w / 2 - 0.4, -d / 2 - 0.4, w + 0.8, d + 0.95].join(" ")}
+      aria-label="Keyboard preview"
+      className="preview"
+    >
+      <rect
+        x={-w / 2 - 0.3}
+        y={-d / 2 - 0.09}
+        width={w + 0.6}
+        height={d + 0.62}
+        rx=".19"
+        fill={c.shell}
+      />
+      <rect
+        x={-w / 2 - 0.3}
+        y={-d / 2 - 0.09}
+        width={w + 0.6}
+        height={d + 0.62}
+        rx=".19"
+        opacity=".31"
+      />
+      <rect
+        x={-w / 2 - 0.3}
+        y={-d / 2 - 0.3}
+        width={w + 0.6}
+        height={d + 0.6}
+        rx=".2"
+        fill={c.shell}
+      />
+      <rect
+        x={-w / 2 - 0.05}
+        y={-d / 2 - 0.05}
+        width={w + 0.1}
+        height={d + 0.1}
+        fill="#262525"
+        rx=".1"
+      />
+      {keys.map((k) => (
+        <g
+          key={k.code}
+          data-code={k.code}
+          transform={`translate(${k.x - k.w / 2} ${k.z - k.h / 2})`}
+        >
+          <rect
+            x=".019"
+            y=".02"
+            width={k.w - 0.038}
+            height={k.h - 0.04}
+            rx=".09"
+            fill={color(c, k)}
+          />
+          <rect
+            x=".019"
+            y=".02"
+            width={k.w - 0.038}
+            height={k.h - 0.04}
+            rx=".09"
+            opacity=".29"
+          />
+          <rect
+            x=".088"
+            y=".044"
+            width={k.w - 0.176}
+            height={k.h - 0.22}
+            rx=".1"
+            fill={interactive && pressed.has(k.code) ? "#ff501a" : color(c, k)}
+          />
+          {c.art?.[k.code] ? (
+            <image
+              href={c.art[k.code].src}
+              x=".12"
+              y=".09"
+              width={k.w - 0.24}
+              height={k.h - 0.32}
+            />
+          ) : (
+            <text
+              x=".18"
+              y=".35"
+              fontSize={k.label.length === 1 ? 0.24 : 0.154}
+              fontWeight="600"
+              fill={c.inks?.[k.code] || c.legend}
+            >
+              {engravingFor(k, c)}
+            </text>
+          )}
+        </g>
+      ))}
+    </svg>
+  );
+}
+class Boundary extends Component<{ children: ReactNode; onFail: () => void }> {
+  state = { error: false };
+  static getDerivedStateFromError() {
+    return { error: true };
+  }
+  componentDidCatch() {
+    this.props.onFail();
+  }
+  render() {
+    return this.state.error ? null : this.props.children;
+  }
+}
+const WebGL = dynamic(() => import("./WebGL"), { ssr: false });
+export default memo(Board);
+function Board(props: Props) {
+  const holder = useRef<HTMLDivElement>(null);
+  const [render, enable] = useState(!props.lazy);
+  useEffect(() => {
+    if (!props.lazy) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => enable(entry.isIntersecting),
+      { rootMargin: "300px" },
+    );
+    observer.observe(holder.current!);
+    return () => observer.disconnect();
+  }, [props.lazy]);
+  const [failed, fail] = useState(false);
+  const [supported, set] = useState(false);
+  useEffect(() => {
+    if (!render) return;
+    const context = document.createElement("canvas").getContext("webgl2");
+    if (context) {
+      context.getExtension("WEBGL_lose_context")?.loseContext();
+      set(true);
+    } else fail(true);
+  }, [render]);
+  return (
+    <div
+      ref={holder}
+      data-size={props.c.size ?? "60%"}
+      data-keys={boardFor(props.c.size).keys.length}
+      className={"board " + (props.hero ? "heroBoard" : "")}
+    >
+      {failed ? (
+        <div
+          className="fallback"
+          onPointerDown={(e) => {
+            const k = boardFor(props.c.size).keys.find(
+              (k) =>
+                k.code === (e.target as Element).closest("g")?.dataset.code,
+            );
+            if (k) {
+              keyDown(k.code);
+              props.onPick?.(k);
+              setTimeout(() => keyUp(k.code), 160);
+            }
+          }}
+        >
+          <Preview c={props.c} interactive />
+        </div>
+      ) : (
+        supported &&
+        render && (
+          <Boundary onFail={() => fail(true)}>
+            <WebGL {...props} onFail={() => fail(true)} />
+          </Boundary>
+        )
+      )}
+    </div>
+  );
+}

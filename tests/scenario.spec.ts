@@ -1,0 +1,326 @@
+import { test, expect } from "@playwright/test";
+import { initial } from "../lib/board";
+import { randomUUID } from "node:crypto";
+test("private build ownership, publication, copy, likes and results", async ({
+  request,
+  playwright,
+  baseURL,
+}) => {
+  const peer = await playwright.request.newContext({ baseURL });
+  const data = {
+    name: "Test owner",
+    email: randomUUID() + "@example.org",
+    password: randomUUID(),
+  };
+  expect((await request.post("/api/register", { data })).ok()).toBeTruthy();
+  expect(
+    (
+      await peer.post("/api/register", {
+        data: { ...data, email: randomUUID() + "@example.org" },
+      })
+    ).ok(),
+  ).toBeTruthy();
+  const saved = await request.post("/api/builds", {
+    data: { name: "Test", configuration: initial },
+  });
+  expect(saved.status()).toBe(200);
+  const b = await saved.json(),
+    path = "/api/builds/" + b.id;
+  expect((await peer.get(path)).status()).toBe(404);
+  expect(
+    (await peer.patch(path, { data: { name: "Not mine" } })).status(),
+  ).toBe(404);
+  expect((await peer.delete(path, { data: {} })).status()).toBe(404);
+  expect((await peer.post(path + "/copy", { data: {} })).status()).toBe(404);
+  expect(
+    (
+      await request.patch(path, { data: { isPublic: true, name: "Published" } })
+    ).ok(),
+  ).toBeTruthy();
+  const clone = await (await peer.post(path + "/copy", { data: {} })).json();
+  expect(clone.id).not.toEqual(b.id);
+  expect(clone.configuration).toEqual(initial);
+  expect(
+    (await (await peer.post(path + "/like", { data: { liked: true } })).json())
+      .likes,
+  ).toBe(1);
+  expect((await peer.patch(path, { data: { name: "No" } })).status()).toBe(404);
+  expect((await request.delete(path, { data: {} })).ok()).toBeTruthy();
+  expect((await peer.get("/api/builds/" + clone.id)).ok()).toBeTruthy();
+  const score = {
+    wpm: 45,
+    rawWpm: 46,
+    accuracy: 97.8,
+    mode: "15s · EN",
+    duration: 15,
+  };
+  expect(
+    (
+      await request.post("/api/results", {
+        data: { ...score, text: "ignored" },
+      })
+    ).status(),
+  ).toBe(400);
+  expect(
+    (await request.post("/api/results", { data: score })).ok(),
+  ).toBeTruthy();
+  expect(await (await peer.get("/api/results")).json()).toEqual([]);
+  await request.post("/api/logout", { data: {} });
+  expect((await request.get("/api/results")).status()).toBe(401);
+  expect((await request.post("/api/login", { data })).ok()).toBeTruthy();
+  expect(await (await request.get("/api/results")).json()).toMatchObject([
+    score,
+  ]);
+  await peer.dispose();
+});
+test("configurator, audio, typing and gallery", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (time) {
+      document.body.dataset.audio = "yes";
+      return start.call(this, time);
+    };
+  });
+  await page.goto("/");
+  const board = page.locator(".board canvas").first();
+  await expect(board).toBeVisible();
+  await page.waitForTimeout(1900);
+  const image = async () => (await board.screenshot()).toString("base64");
+  const before = await image();
+  await page.mouse.move(950, 490);
+  await page.mouse.down();
+  await page.mouse.move(1050, 535, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(image).not.toBe(before);
+  await page.locator(".dock").getByTitle("Matcha").click();
+  await page.getByText("Start building").click();
+  await page.getByText("Graphite", { exact: true }).click();
+  await page.getByRole("button", { name: /Keycaps/ }).click();
+  await page.getByLabel("Main keys").fill("#aaddff");
+  await expect(board).toBeVisible();
+  await page.waitForTimeout(1300);
+  await board.click();
+  await expect(page.locator(".colorField").first()).not.toHaveText(/Main keys/);
+  await page.getByRole("button", { name: /Switches/ }).click();
+  await page.getByRole("button", { name: /Clicky/ }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-audio", "yes");
+  await page.getByText("Exploded view").click();
+  await expect(page.getByText("Acoustic foam")).toBeVisible();
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: "test-results/assembly.png" });
+  await page.getByText("Assemble").click();
+  const download = page.waitForEvent("download");
+  await page.getByTitle("Export PNG").click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/png/);
+  const stream = await file.createReadStream();
+  let bytes = 0;
+  for await (const block of stream) bytes += block.length;
+  // An empty solid background compresses to a few kilobytes.
+  expect(bytes).toBeGreaterThan(50000);
+  await page.keyboard.press("Control+s");
+  await page.getByLabel("Build name").fill("Skyline");
+  await page
+    .locator("dialog button[type=submit], dialog button.orange")
+    .click();
+  await expect(page.getByRole("status")).toContainText("Saved");
+  await page.reload();
+  await expect(page.getByText("Graphite")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByRole("link", { name: "Profile" }).click();
+  await expect(page.getByText("Skyline")).toBeVisible();
+  await page.getByRole("link", { name: "Typing Test" }).click();
+  await page.getByText("15s", { exact: true }).click();
+  const input = page.getByLabel("Type the words");
+  await input.click();
+  await page.keyboard.type("xxx");
+  await page.keyboard.press("Backspace");
+  await expect(input).toHaveValue("xx");
+  await expect(page.getByText("Error heatmap")).toBeVisible({ timeout: 23000 });
+  await expect(page.getByText("Personal best")).toBeVisible();
+  await page.getByRole("link", { name: "Gallery" }).click();
+  await page.getByPlaceholder("Search builds").fill("Matcha");
+  await page.getByLabel("Open Matcha", { exact: true }).click();
+  await expect(page.locator("dialog canvas")).toBeVisible();
+  await page.getByText("Customize this build").click();
+  await expect(page.getByLabel("Preset")).toHaveValue("Matcha");
+  expect(errors).toEqual([]);
+});
+test("mobile navigation, save and fallback", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    const fn = HTMLCanvasElement.prototype.getContext;
+    Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+      value: function (type: string) {
+        return type === "webgl2" ? null : fn.call(this, type);
+      },
+    });
+  });
+  await page.goto("/studio");
+  await expect(page.locator(".fallback")).toBeVisible();
+  await page.getByText("Save", { exact: true }).click();
+  await page.getByText("Save build", { exact: true }).last().click();
+  await expect(page.getByRole("status")).toBeVisible();
+  for (const url of [
+    "/",
+    "/studio",
+    "/typing-test",
+    "/profile",
+    "/gallery",
+    "/sound-lab",
+  ]) {
+    await page.goto(url);
+    await page.waitForTimeout(350);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      url,
+    ).toBe(390);
+  }
+});
+test("published profile, ownership and a Russian word test", async ({
+  page,
+}) => {
+  const title = "Ink " + randomUUID().slice(0, 8);
+  await page.goto("/profile");
+  await page.getByText("Create account").click();
+  await page.getByLabel("Name", { exact: true }).fill("Studio Tester");
+  await page.getByLabel("Email").fill(randomUUID() + "@example.org");
+  await page.getByLabel("Password").fill(randomUUID());
+  await page.getByText("Register", { exact: true }).click();
+  await expect(page.getByText("Sign out")).toBeVisible();
+  await page.getByText("Open Studio").click();
+  await page.getByLabel("Preset").selectOption("Midnight Blue");
+  await page.getByText("Save", { exact: true }).click();
+  await page.getByLabel("Build name").fill(title);
+  await page.getByLabel("Publish to Gallery").check();
+  await page.locator("dialog button.orange").click();
+  await expect(page.getByRole("status")).toContainText("Saved");
+  await page.getByRole("link", { name: "Gallery" }).click();
+  await page.getByLabel("Like " + title).click();
+  await expect(page.getByLabel("Like " + title)).toHaveText("1");
+  await page.getByRole("link", { name: "Typing Test" }).click();
+  await page.getByText("50 words", { exact: true }).click();
+  await expect(page.locator(".words .word")).toHaveCount(50);
+  await page.getByText("25 words", { exact: true }).click();
+  await page.getByText("RU", { exact: true }).click();
+  const words = page.locator(".words .word");
+  await expect(words).toHaveCount(25);
+  await expect(words.first()).toContainText(/[а-я]/);
+  const original = (await words.allTextContents()).join("").trimEnd();
+  const input = page.getByLabel("Type the words");
+  await input.fill(original[0]);
+  await page.waitForTimeout(2100);
+  await input.fill(original);
+  await expect(page.getByText("Error heatmap")).toBeVisible();
+  await expect(page.locator(".stats")).toContainText("100%");
+  await page.getByRole("link", { name: "Profile" }).click();
+  await expect(page.locator(".history")).toContainText("25 words · RU");
+  await page.getByTitle("Rename").click();
+  await page.locator("dialog input").fill("Ink edition");
+  await page.locator("dialog .orange").click();
+  await expect(page.getByText("Ink edition")).toBeVisible();
+  await page.getByTitle("Duplicate").click();
+  await expect(page.locator(".saved")).toHaveCount(2);
+  await page.getByTitle("Unpublish").click();
+  await expect(page.getByTitle("Publish", { exact: true })).toHaveCount(2);
+  await page.getByTitle("Delete").first().click();
+  await page.locator("dialog .orange").click();
+  await expect(page.locator(".saved")).toHaveCount(1);
+  await page.getByText("Sign out").click();
+  await expect(page.getByText("Create account")).toBeVisible();
+});
+test("audio output, simultaneous keypresses and muted playback", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const method = AnalyserNode.prototype.getByteTimeDomainData;
+    AnalyserNode.prototype.getByteTimeDomainData = function (samples) {
+      method.call(this, samples);
+      if (samples.some((sample) => Math.abs(sample - 128) > 1))
+        document.body.dataset.wave = "yes";
+    };
+  });
+  await page.goto("/sound-lab");
+  const keyboard = page.locator(".board canvas");
+  await expect(keyboard).toBeVisible();
+  await page.getByRole("button", { name: /Tactile/ }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-wave", "yes");
+  await page.waitForTimeout(1600);
+  const snap = async () => (await keyboard.screenshot()).toString("base64");
+  const start = await snap();
+  await page.keyboard.down("a");
+  await page.keyboard.down("d");
+  await page.waitForTimeout(400);
+  expect((await snap()) !== start).toBeTruthy();
+  await page.keyboard.up("d");
+  await page.keyboard.up("a");
+  await page.waitForTimeout(500);
+  await page.getByLabel("Mute sound").click();
+  await page.evaluate(() => delete document.body.dataset.wave);
+  await page.keyboard.press("k");
+  await page.waitForTimeout(300);
+  await expect(page.locator("body")).not.toHaveAttribute("data-wave", "yes");
+});
+
+test("rotating a settled board reuses GPU buffers and rendering stops at rest", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const counts = { draws: 0, updates: 0 };
+    Object.assign(window, { renderCounts: counts });
+    const proto = WebGL2RenderingContext.prototype;
+    for (const [key, metric] of [
+      ["drawElementsInstanced", "draws"],
+      ["bufferSubData", "updates"],
+    ] as const) {
+      Reflect.set(
+        proto,
+        key,
+        new Proxy(proto[key], {
+          apply(original, ctx, args) {
+            if (ctx.canvas.isConnected) counts[metric]++;
+            return Reflect.apply(original, ctx, args);
+          },
+        }),
+      );
+    }
+  });
+  await page.goto("/studio");
+  const canvas = page.locator(".board canvas");
+  await expect(canvas).toBeVisible();
+  const counts = () =>
+    page.evaluate(
+      () =>
+        (
+          window as Window & {
+            renderCounts?: { draws: number; updates: number };
+          }
+        ).renderCounts!,
+    );
+  await expect.poll(async () => (await counts()).draws).toBeGreaterThan(0);
+  await page.waitForTimeout(1500);
+  const before = await counts();
+  await canvas.hover({ position: { x: 30, y: 110 } });
+  await page.mouse.down();
+  await page.mouse.move(260, 300, { steps: 10 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => (await counts()).draws)
+    .toBeGreaterThan(before.draws);
+  expect((await counts()).updates).toBe(before.updates);
+  await page.keyboard.press("a");
+  await expect
+    .poll(async () => (await counts()).updates)
+    .toBeGreaterThan(before.updates);
+  await expect
+    .poll(async () => {
+      const start = await counts();
+      await page.waitForTimeout(300);
+      return (await counts()).draws === start.draws;
+    })
+    .toBe(true);
+});

@@ -1,0 +1,386 @@
+.experience {
+  overflow: clip;
+  isolation: isolate;
+  contain: paint;
+}
+.experience.past-model .pin {
+  visibility: hidden;
+}
+.soundStory {
+  position: relative;
+  z-index: 3;
+}
+.words {
+  font-family: var(--mono);
+  font-weight: 500;
+}
+.listen {
+  position: relative;
+  isolation: isolate;
+  color: #f9f6ef;
+  height: calc(100svh - var(--bar));
+  min-height: 630px;
+  overflow: hidden;
+  --sub: #cdc8c3;
+  --line: #ffffff35;
+}
+.listen.day {
+  color: #171715;
+  --sub: #444;
+  --line: #26262640;
+}
+.listenHead,
+.listenFoot {
+  position: absolute;
+  left: var(--margin);
+  right: var(--margin);
+}
+.listenHead,
+.tools2,
+.playGroup,
+.trackInfo,
+.trackInfo span,
+.asmActions,
+.asmActions label,
+.miniBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.listenHead,
+.trackInfo {
+  justify-content: space-between;
+}
+.listenHead {
+  top: 4%;
+}
+.listenHead h2 {
+  font-size: clamp(35px, 4vw, 80px);
+  margin: 12px 0 0;
+}
+.listenHead h2 span {
+  color: var(--accent);
+}
+.listen .icon {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  border-radius: 50%;
+}
+.listen .icon:hover,
+.listen .icon[aria-expanded="true"] {
+  background: var(--accent);
+  color: black;
+}
+.listenBoard {
+  position: absolute;
+  inset: 11% 5% 17%;
+  mask-image: linear-gradient(transparent, #000 9%, #000 91%, transparent);
+}
+.listen.cinema {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  height: 100dvh;
+  min-height: 0;
+}
+.cinema .listenBoard {
+  inset: 0;
+  mask: none;
+}
+.listenFoot {
+  bottom: 4%;
+}
+.trackInfo,
+.miniBar {
+  font: 500 12px var(--mono);
+}
+.trackInfo {
+  margin-bottom: 14px;
+}
+.trackInfo .playing {
+  gap: 3px;
+}
+.playing i {
+  width: 2px;
+  height: 13px;
+  transform: scaleY(0.2);
+  background: currentColor;
+}
+.playing i:last-child {
+  margin-right: 7px;
+}
+.playing[data-on="true"] i {
+  animation: bars 0.55s ease infinite alternate;
+  background: var(--accent);
+}
+@keyframes bars {
+  to {
+    transform: scaleY(1);
+  }
+}
+.transport,
+.mix,
+.miniBar {
+  background: #191918f5;
+  color: white;
+  --line: #ffffff32;
+  --sub: #aea9a3;
+  border: 1px solid #ffffff23;
+  border-radius: 20px;
+  box-shadow: 0 16px 45px #0002;
+}
+.transport {
+  display: grid;
+  grid-template-columns: 1.45fr 0.9fr 1fr 1fr 1fr auto;
+  align-items: center;
+  padding: 20px;
+  gap: clamp(12px, 2vw, 40px);
+}
+.roundPlay {
+  background: var(--accent);
+  color: #151515;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  width: 54px;
+  height: 54px;
+}
+.roundPlay:hover {
+  background: #ff8045;
+}
+.dial,
+.pace {
+  display: grid;
+  position: relative;
+  min-width: 0;
+  gap: 6px;
+  flex: 1;
+}
+.dial select {
+  font-size: 14px;
+  font-weight: 500;
+  background: none;
+  border: none;
+  appearance: none;
+  color: white;
+  cursor: pointer;
+  width: 100%;
+  padding: 0 16px 0 0;
+  text-overflow: ellipsis;
+}
+.dial select option,
+.asmActions option {
+  color: black;
+  background: white;
+}
+.dial svg {
+  position: absolute;
+  right: 0;
+  bottom: 3px;
+  pointer-events: none;
+}
+.listen small {
+  font: 500 10px var(--mono);
+  letter-spacing: 0.08em;
+  color: var(--sub);
+  text-transform: uppercase;
+}
+.listen input {
+  width: 100%;
+  accent-color: var(--accent);
+  min-width: 0;
+}
+.asmActions label {
+  position: relative;
+  gap: 6px;
+  font: 12px var(--mono);
+  height: 44px;
+}
+.asmActions select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.mix {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  right: 0;
+  width: min(300px, 100%);
+  padding: 22px;
+  display: grid;
+  gap: 16px;
+  font-size: 14px;
+}
+.mix small {
+  float: right;
+}
+.mix input {
+  display: block;
+  margin-top: 10px;
+}
+.miniBar {
+  position: absolute;
+  bottom: 5%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 22px 10px 10px;
+  white-space: nowrap;
+  transition: opacity 0.35s;
+}
+.miniBar.asleep {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (max-width: 1100px) {
+  .transport {
+    grid-template-columns: 1.4fr 1fr 1fr;
+    gap: 18px;
+  }
+  .listenBoard {
+    inset: 12% 1% 25%;
+  }
+  .asmActions {
+    justify-content: space-between;
+  }
+}
+@media (max-width: 760px) {
+  .lab {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    align-items: stretch;
+  }
+  .lab .soundBoard {
+    display: contents;
+  }
+  .lab .osc {
+    order: -1;
+  }
+  .lab .board {
+    height: 300px;
+  }
+  .listenHead .tag {
+    display: none;
+  }
+  .listenHead h2 {
+    font-size: clamp(22px, 6.5vw, 40px);
+    margin: 0;
+  }
+  .tools2 {
+    gap: 4px;
+  }
+  .listen .icon {
+    width: 32px;
+    height: 32px;
+    padding: 6px;
+  }
+  .listen .icon svg {
+    width: 16px;
+  }
+  .transport {
+    grid-template-columns: 1fr 1fr;
+    padding: 16px;
+    gap: 18px 12px;
+  }
+  .listenBoard {
+    inset: 8% 0 39%;
+  }
+  .listenFoot {
+    bottom: 3%;
+  }
+  .trackInfo,
+  .dial select {
+    font-size: 11px;
+  }
+  .trackInfo span {
+    gap: 5px;
+  }
+  .playGroup {
+    gap: 7px;
+  }
+  .roundPlay {
+    width: 38px;
+    height: 38px;
+  }
+  .roundPlay svg {
+    width: 17px;
+  }
+  .asmActions {
+    justify-content: space-around;
+  }
+}
+.advanced {
+  margin: 16px 0;
+}
+.advanced details {
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+}
+.advanced summary {
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 15px;
+}
+.advanced label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  margin: 14px 0;
+}
+.advanced .field,
+.advanced input[type="range"] {
+  width: 60%;
+  margin: 0;
+  min-width: 0;
+  font-size: 13px;
+}
+.advanced input {
+  accent-color: var(--accent);
+}
+.advanced input[type="color"] {
+  width: 44px;
+  height: 29px;
+  background: transparent;
+  border: 0;
+}
+.advanced p,
+.artControl input[type="file"] {
+  font: 12px/1.45 var(--mono);
+  color: var(--sub);
+}
+.artControl input[type="file"] {
+  width: 54%;
+}
+.autoRu {
+  position: absolute;
+  top: 5px;
+  z-index: 2;
+  left: 20px;
+  font-size: 14px;
+}
+.testBoard {
+  position: relative;
+}
+.asmrLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0;
+  font-weight: 600;
+  font-size: 15px;
+}
+.asmrLink:hover {
+  color: var(--accent);
+}
+@media (min-width: 761px) and (max-width: 1130px) {
+  nav {
+    gap: 15px;
+    font-size: 13px;
+  }
+}

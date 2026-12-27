@@ -1,0 +1,63 @@
+{
+  "name": "clack-studio",
+  "version": "2.0.0",
+  "description": "Interactive 3D mechanical keyboard configurator with procedural switch sounds, real-time customization and typing performance analytics.",
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1",
+    "start": "next start -H 127.0.0.1",
+    "build": "node scripts/build.mjs",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "setup": "node scripts/init.mjs && prisma generate && prisma db push && npm run seed",
+    "seed": "node --env-file-if-exists=.env --import tsx scripts/seed.ts",
+    "test": "vitest run tests/unit.test.ts",
+    "e2e": "playwright test"
+  },
+  "keywords": [],
+  "type": "module",
+  "dependencies": {
+    "@fontsource/ibm-plex-mono": "^6.0.0",
+    "@prisma/adapter-better-sqlite3": "^7.10.1",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "^7.10.1",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "better-sqlite3": "^13.2.0",
+    "geist": "^1.10.0",
+    "gsap": "^3.15.1",
+    "lucide-react": "^1.96.0",
+    "motion": "^15.0.3",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
+    "prettier": "^3.10.3",
+    "prisma": "7.10.1",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "private": true,
+  "overrides": {
+    "better-sqlite3": "$better-sqlite3",
+    "effect": "^3.22.1",
+    "mysql2": "^3.24.7"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

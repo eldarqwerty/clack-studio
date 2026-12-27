@@ -1,0 +1,497 @@
+import { z } from "zod";
+export const groups = [
+  "main",
+  "mods",
+  "accent",
+  "space",
+  "enter",
+  "esc",
+] as const;
+export type Group = (typeof groups)[number];
+export type Key = {
+  code: string;
+  label: string;
+  w: number;
+  h: number;
+  row: number;
+  x: number;
+  z: number;
+  group: Group;
+};
+type Entry = [string, string, number?, Group?];
+const letters = (str: string): Entry[] => [...str].map((c) => ["Key" + c, c]);
+const rows: Entry[][] = [
+  [
+    ["Escape", "Esc", 1, "esc"],
+    ...[..."1234567890"].map((c, i): Entry => [
+      "Digit" + c,
+      "!@#$%^&*()"[i] + " " + c,
+    ]),
+    ["Minus", "_ -"],
+    ["Equal", "+ ="],
+    ["Backspace", "Backspace", 2],
+  ],
+  [
+    ["Tab", "Tab", 1.5],
+    ...letters("QWERTYUIOP"),
+    ["BracketLeft", "{ ["],
+    ["BracketRight", "} ]"],
+    ["Backslash", "| \\", 1.5, "main"],
+  ],
+  [
+    ["CapsLock", "Caps Lock", 1.75],
+    ...letters("ASDFGHJKL"),
+    ["Semicolon", ": ;"],
+    ["Quote", "\" '"],
+    ["Enter", "Enter", 2.25, "enter"],
+  ],
+  [
+    ["ShiftLeft", "Shift", 2.25],
+    ...letters("ZXCVBNM"),
+    ["Comma", "< ,"],
+    ["Period", "> ."],
+    ["Slash", "? /"],
+    ["ShiftRight", "Shift", 2.75],
+  ],
+  [
+    ["ControlLeft", "Ctrl", 1.25],
+    ["MetaLeft", "⌘", 1.25],
+    ["AltLeft", "Alt", 1.25],
+    ["Space", "", 6.25, "space"],
+    ["AltRight", "Alt", 1.25],
+    ["MetaRight", "⌘", 1.25],
+    ["Fn", "Fn", 1.25, "accent"],
+    ["ControlRight", "Ctrl", 1.25],
+  ],
+];
+export const sizes = ["60%", "65%", "75%", "80%", "100%"] as const;
+export type Size = (typeof sizes)[number];
+export const layoutNames = {
+  "60%": "Compact",
+  "65%": "Compact + arrows",
+  "75%": "Function row + arrows",
+  "80%": "Tenkeyless",
+  "100%": "Full size + numpad",
+};
+function layout(size: Size) {
+  const compact = size === "65%" || size === "75%";
+  const tkl = size === "80%" || size === "100%";
+  const fn = tkl || size === "75%";
+  const width = size === "100%" ? 23 : tkl ? 18.5 : compact ? 16.25 : 15;
+  const top = fn ? (tkl ? 1.5 : 1.25) : 0;
+  const depth = top + 5;
+  const keys: Key[] = [];
+  function put(x: number, z: number, entry: Entry, h = 1) {
+    const [code, label, w = 1, group = w > 1 ? "mods" : "main"] = entry;
+    keys.push({
+      code,
+      label,
+      w,
+      h,
+      group,
+      row: Math.round(z - top) + (fn ? 1 : 0),
+      x: x + (w - width) / 2,
+      z: z + (h - depth) / 2,
+    });
+  }
+  rows.forEach((original, row) => {
+    const items = original.slice();
+    if (fn && !row) items[0] = ["Backquote", "~ `"];
+    if (tkl && row === 4) items[6] = ["ContextMenu", "Menu", 1.25, "accent"];
+    if (compact && row === 3)
+      items[items.length - 1] = ["ShiftRight", "Shift", 1.75];
+    if (compact && row === 4)
+      items.splice(
+        4,
+        4,
+        ["AltRight", "Alt", 1, "mods"],
+        ["Fn", "Fn", 1, "accent"],
+        ["ControlRight", "Ctrl", 1, "mods"],
+      );
+    let pos = 0;
+    for (const item of items) {
+      put(pos, top + row, item);
+      pos += item[2] ?? 1;
+    }
+  });
+  const mod = (code: string, label = code): Entry => [code, label, 1, "mods"];
+  if (fn) {
+    put(0, 0, ["Escape", "Esc", 1, "esc"]);
+    for (let i = 0; i < 12; i++) {
+      const cluster = Math.floor(i / 4);
+      put((tkl ? 2 : 1.5) + i + cluster * (tkl ? 0.5 : 0.375), 0, [
+        "F" + (i + 1),
+        "F" + (i + 1),
+        1,
+        cluster % 2 ? "mods" : "main",
+      ]);
+    }
+    if (compact) put(15.25, 0, ["Delete", "Del", 1, "accent"]);
+  }
+  if (compact || tkl) {
+    const left = tkl ? 15.5 : 13.25;
+    put(left + 1, top + 3, ["ArrowUp", "↑", 1, "accent"]);
+    ["Left", "Down", "Right"].forEach((dir, i) =>
+      put(left + i, top + 4, ["Arrow" + dir, ["←", "↓", "→"][i], 1, "accent"]),
+    );
+  }
+  if (compact) {
+    [
+      mod(fn ? "Home" : "Delete", fn ? "Home" : "Del"),
+      mod("PageUp", "PgUp"),
+      mod("PageDown", "PgDn"),
+      mod("End"),
+    ].forEach((k, i) => put(15.25, top + i, k));
+  }
+  if (tkl) {
+    [
+      mod("PrintScreen", "PrtSc"),
+      mod("ScrollLock", "ScrLk"),
+      mod("Pause"),
+    ].forEach((k, i) => put(15.5 + i, 0, k));
+    [
+      mod("Insert", "Ins"),
+      mod("Home"),
+      mod("PageUp", "PgUp"),
+      mod("Delete", "Del"),
+      mod("End"),
+      mod("PageDown", "PgDn"),
+    ].forEach((k, i) => put(15.5 + (i % 3), top + Math.floor(i / 3), k));
+  }
+  if (size === "100%") {
+    [
+      mod("NumLock", "Num"),
+      mod("NumpadDivide", "/"),
+      mod("NumpadMultiply", "*"),
+      mod("NumpadSubtract", "−"),
+    ].forEach((k, i) => put(19 + i, top, k));
+    [..."789456123"].forEach((n, i) =>
+      put(19 + (i % 3), top + 1 + Math.floor(i / 3), ["Numpad" + n, n]),
+    );
+    put(22, top + 1, mod("NumpadAdd", "+"), 2);
+    put(22, top + 3, ["NumpadEnter", "Ent", 1, "enter"], 2);
+    put(19, top + 4, ["Numpad0", "0", 2, "main"]);
+    put(21, top + 4, ["NumpadDecimal", "."]);
+  }
+  return { width, depth, keys, codes: new Set(keys.map((k) => k.code)) };
+}
+const layouts = Object.fromEntries(
+  sizes.map((size) => [size, layout(size)]),
+) as Record<Size, ReturnType<typeof layout>>;
+export const boardFor = (size: Size = "60%") => layouts[size];
+export const codes = new Set(
+  sizes.flatMap((size) => layouts[size].keys.map((k) => k.code)),
+);
+export const switches = [
+  "Linear",
+  "Tactile",
+  "Clicky",
+  "Creamy Yellow",
+  "Creamy Blue",
+  "Oil King",
+  "Milky Yellow",
+  "Silent Red",
+  "North Pole",
+] as const;
+export type Switch = (typeof switches)[number];
+export const tones = [
+  "Stock",
+  "Creamy",
+  "Thocky",
+  "Clacky",
+  "Marbly",
+  "Muted",
+] as const;
+export type Tone = (typeof tones)[number];
+export const specs: Record<Switch, [string, string, string, string]> = {
+  Linear: ["#e34129", "45 gf", "Deep & smooth", "4.0 mm"],
+  Tactile: ["#a16645", "55 gf", "Warm & rounded", "4.0 mm"],
+  Clicky: ["#3686d1", "60 gf", "Bright & crisp", "3.8 mm"],
+  "Creamy Yellow": ["#f5c03d", "50 gf", "Akko V3 Pro · linear", "3.3 mm"],
+  "Creamy Blue": ["#7db0cd", "45 gf", "Akko V3 Pro · tactile", "3.3 mm"],
+  "Oil King": ["#403e47", "55 gf", "Gateron · linear", "4.0 mm"],
+  "Milky Yellow": ["#ede198", "50 gf", "Gateron KS-3 Pro · linear", "4.0 mm"],
+  "Silent Red": ["#e2777b", "45 cN", "Cherry MX2A · linear", "3.7 mm"],
+  "North Pole": ["#c2dbd5", "50 gf", "Gateron Yellow · linear", "3.8 mm"],
+};
+export const finishes = [
+  "Matte Plastic",
+  "Anodized Aluminum",
+  "Brushed Metal",
+] as const;
+export const lights = [
+  "Off",
+  "Static",
+  "Breathing",
+  "Wave",
+  "Reactive",
+  "Rainbow",
+] as const;
+export const cases = {
+  Chalk: "#e4e1d8",
+  Graphite: "#39393b",
+  Silver: "#afafaf",
+  Midnight: "#172437",
+  Sage: "#93a48c",
+  Tangerine: "#ff5517",
+};
+const hex = z.string().regex(/^#[0-9a-f]{6}$/i);
+export const capMaterials = [
+  "ABS Plastic",
+  "Textured PBT",
+  "Transparent Acrylic",
+  "Frosted Glass",
+  "Crystal Clear",
+  "Metallic",
+] as const;
+export const profiles = ["Cherry", "OEM", "SA", "XDA", "DSA"] as const;
+export const typefaces = [
+  "Classic",
+  "Minimal",
+  "Bold",
+  "Rounded",
+  "Monospace",
+  "Retro",
+  "Futuristic",
+] as const;
+export const engraving = ["English", "Russian", "EN / RU", "Blank"] as const;
+export const faces = [
+  "Digital Clock",
+  "Analog Clock",
+  "Current WPM",
+  "Audio Visualizer",
+  "Pixel Cat",
+  "Pixel Animation",
+  "Custom Text",
+  "CLACK Logo",
+] as const;
+export const metals = [
+  "Silver",
+  "Black",
+  "Gold",
+  "Orange",
+  "Brushed Aluminum",
+] as const;
+const artwork = z.object({
+  src: z
+    .string()
+    .max(115000)
+    .regex(/^data:image\/(?:webp|png|jpeg);base64,[a-zA-Z0-9+/]+=*$/),
+  x: z.number().min(-1).max(1),
+  y: z.number().min(-1).max(1),
+  scale: z.number().min(0.15).max(3),
+});
+export type Art = z.infer<typeof artwork>;
+export const configSchema = z
+  .object({
+    cap: z.enum(capMaterials).default("ABS Plastic"),
+    profile: z.enum(profiles).default("Cherry"),
+    font: z.enum(typefaces).default("Classic"),
+    language: z.enum(engraving).default("English"),
+    fontSize: z.number().min(0.55).max(1.5).default(1),
+    position: z
+      .enum(["Top left", "Center", "Bottom right"])
+      .default("Top left"),
+    inks: z
+      .record(
+        z.string().refine((k) => codes.has(k)),
+        hex,
+      )
+      .default({}),
+    spaceText: z.string().max(30).default("CLACK"),
+    spaceFont: z.enum(typefaces).default("Bold"),
+    spaceInk: hex.optional(),
+    art: z
+      .record(
+        z.string().refine((k) => codes.has(k) || k === "Case"),
+        artwork,
+      )
+      .refine(
+        (a) =>
+          Object.values(a).reduce((n, v) => n + v.src.length, 0) <= 1000000,
+      )
+      .default({}),
+    lcd: z.boolean().default(false),
+    face: z.enum(faces).default("Pixel Cat"),
+    displayColor: hex.default("#ff752e"),
+    luminance: z.number().min(0.05).max(1).default(0.95),
+    displayText: z.string().max(20).default("CLACK"),
+    knob: z.boolean().default(false),
+    metal: z.enum(metals).default("Silver"),
+    shell: hex,
+    main: hex,
+    mods: hex,
+    accent: hex,
+    space: hex,
+    enter: hex,
+    esc: hex,
+    legend: hex,
+    logo: hex,
+    bg: hex,
+    finish: z.enum(finishes),
+    switch: z.enum(switches),
+    size: z.enum(sizes).default("60%"),
+    tone: z.enum(tones).default("Stock"),
+    light: z.enum(lights),
+    led: hex,
+    brightness: z.number().min(0).max(1),
+    speed: z.number().min(0.1).max(3),
+    labels: z.boolean(),
+    mark: z.boolean(),
+    paint: z.record(
+      z.string().refine((k) => codes.has(k)),
+      hex,
+    ),
+  })
+  .strict();
+export type Config = z.infer<typeof configSchema>;
+const themes = [
+  ["Retro Cream", "e6e2d8", "f8f5eb", "aaa9a4", "ff5216", "252521"],
+  ["Carbon Black", "28292a", "383839", "222324", "ff5c23", "f6f2e7"],
+  ["Arctic White", "e5e9ed", "fbfcfc", "c2cbd5", "6997c0", "263543"],
+  ["Matcha", "a3ac8a", "eeeed9", "b4c197", "50674a", "263824"],
+  ["Tangerine", "ff5919", "ff762f", "e34810", "f7e9cc", "251f1a"],
+  ["Lavender", "b1a4d3", "f0eaf8", "c4b7e5", "705898", "312a44"],
+  ["Midnight Blue", "1a2537", "2e4669", "1d2c44", "ffc453", "edece4"],
+  ["Industrial Grey", "818487", "b1b4b4", "70777c", "ebd644", "181d20"],
+  ["Cherry Blossom", "daa1ac", "fff1e7", "f7bac1", "b83a52", "5a2738"],
+  ["Terminal Green", "202823", "27332e", "151e19", "83f795", "a4efb4"],
+  ["Crystal Ice", "abcfde", "e8fbff", "96d6ff", "279bf8", "153452"],
+  ["Tokyo Midnight", "171525", "302a49", "52446b", "f85e94", "ffe7de"],
+  ["Cream Latte", "c5a183", "f4e3c9", "ba9070", "994d26", "442e24"],
+  ["Matcha Milk", "c9ceab", "f4f3d9", "adbf87", "607744", "354128"],
+  ["Sakura Glass", "f5cfdb", "ffe9f0", "edb4cb", "e74c96", "7c2141"],
+  ["Retro Terminal", "14191a", "182321", "32433a", "42d28f", "91ffbb"],
+  ["Carbon Gold", "242424", "383739", "232225", "cc9344", "fbe4b0"],
+  ["Sunset Orange", "b5422c", "ff9460", "fb6934", "ffe29b", "491f10"],
+];
+const editions: Partial<Config>[] = [
+  {
+    cap: "Crystal Clear",
+    profile: "XDA",
+    size: "65%",
+    lcd: true,
+    face: "Digital Clock",
+    displayColor: "#72ddff",
+    light: "Static",
+    led: "#39bbff",
+    switch: "North Pole",
+  },
+  {
+    size: "75%",
+    cap: "Textured PBT",
+    lcd: true,
+    knob: true,
+    metal: "Black",
+    displayColor: "#ff669d",
+    light: "Wave",
+    led: "#fd3391",
+    font: "Futuristic",
+  },
+  {
+    size: "100%",
+    profile: "SA",
+    knob: true,
+    metal: "Gold",
+    font: "Retro",
+    spaceText: "ESPRESSO",
+    tone: "Thocky",
+  },
+  {
+    size: "60%",
+    cap: "Textured PBT",
+    profile: "DSA",
+    font: "Rounded",
+    position: "Center",
+    tone: "Creamy",
+  },
+  {
+    size: "80%",
+    cap: "Frosted Glass",
+    profile: "OEM",
+    lcd: true,
+    displayColor: "#ff8bc3",
+    light: "Breathing",
+    led: "#ff609c",
+  },
+  {
+    size: "75%",
+    font: "Monospace",
+    spaceText: "READY_",
+    lcd: true,
+    face: "Custom Text",
+    displayText: "SYSTEM OK",
+    displayColor: "#5af992",
+    light: "Reactive",
+    led: "#60ff8c",
+  },
+  {
+    size: "100%",
+    cap: "Metallic",
+    knob: true,
+    metal: "Gold",
+    lcd: true,
+    face: "Analog Clock",
+    displayColor: "#ffbd52",
+  },
+  {
+    size: "65%",
+    cap: "Transparent Acrylic",
+    profile: "OEM",
+    knob: true,
+    metal: "Orange",
+    light: "Static",
+    led: "#ff6b11",
+  },
+];
+export const presets = themes.map(
+  ([name, shell, main, mods, accent, legend], i) => ({
+    name,
+    config: configSchema.parse({
+      shell: "#" + shell,
+      main: "#" + main,
+      mods: "#" + mods,
+      accent: "#" + accent,
+      esc: "#" + accent,
+      space: "#" + main,
+      enter: "#" + accent,
+      legend: "#" + legend,
+      logo: "#" + legend,
+      bg: "#eeede8",
+      finish: finishes[i % 3],
+      size: sizes[(i + 2) % 5],
+      tone: "Stock",
+      switch: switches[(i + 3) % switches.length],
+      light: "Off",
+      led: "#ff5914",
+      brightness: 0.65,
+      speed: 1,
+      labels: true,
+      mark: true,
+      paint: {},
+      ...editions[i - 10],
+    }),
+  }),
+);
+export const initial = presets[0].config;
+export function color(c: Config, k: Key) {
+  return c.paint[k.code] ?? c[k.group];
+}
+export type Build = {
+  id: string;
+  name: string;
+  configuration: Config;
+  isPublic: boolean;
+  user: { name: string; official: boolean };
+  likes: number;
+  liked: boolean;
+};
+export type User = { id: string; name: string; email: string };
+export type Score = {
+  wpm: number;
+  rawWpm: number;
+  accuracy: number;
+  duration: number;
+  mode: string;
+  createdAt: string;
+};

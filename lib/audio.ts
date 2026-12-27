@@ -1,0 +1,159 @@
+import type { Switch, Tone } from "./board";
+let ctx: AudioContext | undefined, out: GainNode, analyser: AnalyserNode;
+let noise: AudioBuffer;
+export function level(n: number) {
+  if (ctx) out.gain.setTargetAtTime(n, ctx.currentTime, 0.012);
+}
+export function scope() {
+  return ctx ? analyser : undefined;
+}
+let mix = { keyboard: 1, space: 1 };
+export function setMix(keyboard = 1, space = 1) {
+  mix = { keyboard, space };
+}
+export function audioBus() {
+  if (!window.AudioContext) return;
+  if (!ctx) {
+    ctx = new AudioContext();
+    out = ctx.createGain();
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 1024;
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -10;
+    limiter.ratio.value = 8;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.07;
+    out.connect(analyser).connect(limiter).connect(ctx.destination);
+    noise = ctx.createBuffer(
+      1,
+      Math.floor(ctx.sampleRate * 0.12),
+      ctx.sampleRate,
+    );
+    const data = noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  }
+  const a = ctx;
+  if (a.state === "suspended") void a.resume();
+  return { a, out };
+}
+export function closeAudio() {
+  const old = ctx;
+  ctx = undefined;
+  if (old) void old.close();
+}
+export function strike(
+  type: Switch,
+  code: string,
+  release: boolean,
+  volume: number,
+  tone: Tone = "Stock",
+) {
+  if (!volume) return;
+  const bus = audioBus();
+  if (!bus) return;
+  const { a } = bus;
+  const trim = mix.keyboard * (code === "Space" ? mix.space : 1);
+  if (!trim) return;
+  out.gain.setTargetAtTime(volume, a.currentTime, 0.003);
+  const [body, contact, bump, click, tail, gain] = voices[type];
+  const [pitch, edge, attack, resonance, loudness] = profiles[tone];
+  const time = a.currentTime,
+    big = /Space|Shift|Enter|Backspace/.test(code);
+  const f =
+      (code === "Space" ? 0.68 : big ? 0.84 : 1) *
+      (0.96 + Math.random() * 0.09) *
+      (release ? 1.4 : 1),
+    power =
+      trim *
+      gain *
+      loudness *
+      (release ? 0.34 : 0.72) *
+      (0.9 + Math.random() * 0.2);
+  function impulse(
+    hz: number,
+    amp: number,
+    len: number,
+    delay = 0,
+    tonal = false,
+  ) {
+    const t = time + delay,
+      v = a.createGain();
+    v.gain.setValueAtTime(0.0001, t);
+    v.gain.linearRampToValueAtTime(
+      Math.max(0.0001, amp * power),
+      t + (tonal ? 0.0014 : 0.00065),
+    );
+    v.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    v.connect(out);
+    if (tonal) {
+      const osc = a.createOscillator();
+      osc.frequency.setValueAtTime(hz * f, t);
+      osc.frequency.exponentialRampToValueAtTime(hz * f * 0.72, t + len);
+      osc.connect(v);
+      osc.start(t);
+      osc.stop(t + len);
+    } else {
+      const src = a.createBufferSource(),
+        filter = a.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.Q.value = 1.1;
+      filter.frequency.value = hz * f;
+      src.buffer = noise;
+      src.connect(filter).connect(v);
+      src.start(t, Math.random() * 0.01);
+      src.stop(t + len);
+    }
+  }
+
+  const delay = release ? 0 : click ? 0.012 : bump ? 0.007 : 0.003;
+  const duration = tail * resonance * (release ? 0.54 : 1);
+  // Stem friction and the bump occur before bottom-out. The return is lighter.
+  if (!release) impulse(1180 * edge, 0.26 * attack, 0.028);
+  if (click) {
+    impulse(6100 * edge, click * attack, 0.016);
+    impulse(3350 * edge, 0.16 * click * attack, 0.012, 0.002, true);
+  }
+  if (bump && !release) {
+    impulse(1890 * edge, bump * attack, 0.022);
+    impulse(810 * pitch, 0.16 * bump, 0.018, 0.001, true);
+  }
+  impulse(
+    contact * edge * (release ? 1.32 : 1),
+    0.9 * attack,
+    0.038 * duration,
+    delay,
+  );
+  impulse(body * pitch, 0.32, 0.073 * duration, delay, true);
+  impulse(body * 2.23 * pitch, 0.14, 0.038 * duration, delay + 0.0007, true);
+  impulse(153 * pitch, 0.12, 0.081 * duration, delay + 0.002, true);
+  if (big) impulse(840 * edge, 0.53 * attack, 0.054 * duration, delay + 0.004);
+  if (tone === "Marbly" || type === "North Pole") {
+    impulse(1370 * pitch, 0.18, 0.032, delay + 0.004, true);
+    impulse(2950 * edge, 0.55 * attack, 0.017, delay + 0.009);
+  }
+  if (tone === "Creamy" || type === "Creamy Yellow") {
+    impulse(590 * pitch, 0.54, 0.058 * duration, delay + 0.003);
+    impulse(415 * pitch, 0.084, 0.056 * duration, delay + 0.003, true);
+  }
+}
+// Original Web Audio approximations. Resonance, impact, tactile, click, decay, level.
+const voices: Record<Switch, number[]> = {
+  Linear: [278, 1530, 0, 0, 1, 1],
+  Tactile: [338, 1660, 0.99, 0, 0.9, 1],
+  Clicky: [370, 2360, 0, 1.1, 0.82, 0.94],
+  "Creamy Yellow": [248, 1030, 0, 0, 1.12, 0.97],
+  "Creamy Blue": [290, 1310, 0.63, 0, 1.05, 1],
+  "Oil King": [187, 900, 0, 0, 1.29, 1.04],
+  "Milky Yellow": [310, 1160, 0, 0, 0.94, 0.93],
+  "Silent Red": [214, 760, 0, 0, 0.55, 0.43],
+  "North Pole": [396, 1770, 0, 0, 0.83, 0.93],
+};
+// Tuning can be applied independently to every switch.
+const profiles: Record<Tone, number[]> = {
+  Stock: [1, 1, 1, 1, 1],
+  Creamy: [0.91, 0.67, 0.69, 1.17, 0.96],
+  Thocky: [0.71, 0.77, 0.86, 1.35, 1.07],
+  Clacky: [1.34, 1.37, 1.25, 0.74, 0.88],
+  Marbly: [1.14, 1.02, 1, 0.93, 0.94],
+  Muted: [0.93, 0.58, 0.48, 0.57, 0.49],
+};
