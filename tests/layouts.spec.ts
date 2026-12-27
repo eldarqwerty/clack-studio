@@ -37,8 +37,30 @@ test("keyboard sizes, switch audition and local persistence", async ({
   await expect(
     page.getByRole("button", { name: /Creamy Blue/ }),
   ).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: /Play sample/ }).click();
-  await expect(page.getByRole("button", { name: /Stop sample/ })).toBeVisible();
+  // Observe the short-lived playing state even if a software frame takes
+  // longer than the sample itself. The live control must be visible.
+  const sample = page.getByRole("button", { name: /Play sample/ });
+  await sample.evaluate((button) => {
+    const observer = new MutationObserver(() => {
+      if (
+        button.textContent?.includes("Stop sample") &&
+        button.getClientRects().length
+      ) {
+        button.dataset.sawPlayback = "yes";
+        observer.disconnect();
+      }
+    });
+    observer.observe(button, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+  });
+  await sample.click();
+  await expect(page.locator(".sampleBar button")).toHaveAttribute(
+    "data-saw-playback",
+    "yes",
+  );
   await expect(page.getByRole("button", { name: /Play sample/ })).toBeVisible();
   await page.getByLabel("Sample style").selectOption("Fast");
   await page.getByLabel(/Switches · 9/).selectOption("Milky Yellow");

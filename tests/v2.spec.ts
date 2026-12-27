@@ -42,6 +42,7 @@ test("ASMR playback, immersive controls and settings", async ({ page }) => {
         )),
     );
   });
+  await page.getByLabel("Camera").selectOption("Static");
   await page.getByLabel("Pattern").selectOption("Spacebar ASMR");
   await page.getByLabel("Ambience").selectOption("Ocean Waves");
   await page.getByLabel("Sleep timer").selectOption("5");
