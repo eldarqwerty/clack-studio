@@ -5,7 +5,7 @@ import { useRef, useEffect } from "react";
 import { TonePicker, TypingSample } from "@/components/Controls";
 import { switches, Switch } from "@/lib/board";
 import { audition } from "@/components/Common";
-import { scope } from "@/lib/audio";
+import { waveform } from "@/lib/audio";
 import { Volume, SoundNote, Switches } from "@/components/Common";
 import { useStore } from "@/lib/store";
 import Board from "@/components/Board";
@@ -15,25 +15,38 @@ function Wave() {
     const canvas = ref.current!,
       ctx = canvas.getContext("2d")!;
     let frame = 0,
-      until = 0;
-    const arr = new Uint8Array(1024);
+      until = 0,
+      heard = 0;
+    // Long enough that a slow screen cannot skip a whole key press.
+    const arr = new Uint8Array(4096);
+    // The sound may start well after the click on a slow computer, so follow
+    // the audio clock and give up two seconds after the last press.
+    function playing() {
+      const now = performance.now(),
+        audio = waveform()?.context;
+      if (now < until) return true;
+      if (!audio || now > until + 2000) return false;
+      if (audio.state === "running") heard ||= audio.currentTime + 0.3;
+      return !heard || audio.currentTime < heard;
+    }
     function draw() {
-      const a = scope();
+      const a = waveform();
       if (a) a.getByteTimeDomainData(arr);
       else arr.fill(128);
       ctx.clearRect(0, 0, 1000, 180);
       ctx.strokeStyle = "#ff501a";
       ctx.lineWidth = 3;
       ctx.beginPath();
-      for (let i = 0; i < 1024; i++) {
-        ctx.lineTo((i * 1000) / 1023, 90 + (arr[i] - 128) * 0.93);
+      for (let i = 0; i < arr.length; i++) {
+        ctx.lineTo((i * 1000) / (arr.length - 1), 90 + (arr[i] - 128) * 0.93);
       }
       ctx.stroke();
-      if (performance.now() < until) frame = requestAnimationFrame(draw);
+      if (playing()) frame = requestAnimationFrame(draw);
     }
     function wake() {
       cancelAnimationFrame(frame);
       until = performance.now() + 230;
+      heard = 0;
       draw();
     }
     window.addEventListener("click", wake);

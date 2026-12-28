@@ -14,6 +14,7 @@ import {
   plates,
   qualities,
 } from "../lib/board";
+import { designPath, pack, readDesign, unpack } from "../lib/link";
 describe("ANSI layout", () => {
   const keys = boardFor("60%").keys;
   it("defaults to 75% and accepts previous builds", () => {
@@ -267,6 +268,21 @@ describe("CLACK 2", () => {
         ).toBeGreaterThanOrEqual(3);
       }
     }
+  });
+  it("keeps every design intact in a short link", () => {
+    for (const { config } of [...official, ...presets]) {
+      const c = configSchema.parse(config);
+      expect(unpack(pack(c))).toEqual({ ...c, art: {} });
+      expect(designPath(c, "Name").length).toBeLessThan(2000);
+    }
+    // A link sent earlier must always open the same design.
+    expect(readDesign("eyJzaXplIjoiNjAlIiwic2hlbGwiOiIjMTEyMjMzIn0")).toEqual({
+      ...initial,
+      size: "60%",
+      shell: "#112233",
+    });
+    for (const bad of ["", "%%%", "e30x", "eyJzaXplIjoiMSJ9", undefined])
+      expect(readDesign(bad)).toBeUndefined();
   });
   it("rejects remote URLs and invalid display settings", () => {
     expect(
