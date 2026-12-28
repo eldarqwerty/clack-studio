@@ -173,10 +173,6 @@ export default function Gallery() {
   );
   return (
     <main className="page gallery">
-      <div className="tag">
-        <i />
-        {cloud ? "COMMUNITY" : "OFFICIAL PRESETS"} / MODEL 01
-      </div>
       <div className="galleryTitle">
         <h2>
           Gallery<span>.</span>

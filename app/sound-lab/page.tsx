@@ -59,9 +59,6 @@ export default function Sound() {
   return (
     <main className="lab">
       <div className="instrument">
-        <div className="tag">
-          <i /> CLACK / AUDIO
-        </div>
         <h2>
           Sound Lab<span>.</span>
         </h2>

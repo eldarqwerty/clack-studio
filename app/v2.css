@@ -74,7 +74,7 @@
 }
 .listenBoard {
   position: absolute;
-  inset: 11% 5% 17%;
+  inset: 11% 5% 23%;
   mask-image: linear-gradient(transparent, #000 9%, #000 91%, transparent);
 }
 .listen.cinema {
@@ -182,7 +182,7 @@
   pointer-events: none;
 }
 .listen small {
-  font: 500 10px var(--mono);
+  font: 500 12px var(--mono);
   letter-spacing: 0.08em;
   color: var(--sub);
   text-transform: uppercase;
@@ -304,7 +304,7 @@
   }
   .trackInfo,
   .dial select {
-    font-size: 11px;
+    font-size: 12px;
   }
   .trackInfo span {
     gap: 5px;

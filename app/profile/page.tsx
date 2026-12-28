@@ -26,10 +26,6 @@ function Auth() {
   return (
     <div className="auth">
       <div>
-        <div className="tag">
-          <i />
-          YOUR ACCOUNT
-        </div>
         <h2>
           {register ? "Join CLACK" : "Sign in"}
           <span>.</span>
@@ -118,10 +114,6 @@ export default function Profile() {
         <Auth />
       ) : (
         <section>
-          <div className="tag">
-            <i />
-            LOCAL LIBRARY
-          </div>
           <h2>
             My collection<span>.</span>
           </h2>

@@ -338,12 +338,8 @@ function Scene(props: Props) {
             ? 0.28 * orbit
             : macro
               ? 0.18 * orbit
-              : orbit * 0.52;
-        target.zoom = macro
-          ? 2.28 + 0.22 * drift
-          : auto
-            ? 1.08 + 0.24 * orbit
-            : 1;
+              : orbit * 0.42;
+        target.zoom = macro ? 2.28 + 0.22 * drift : auto ? 1 + 0.12 * orbit : 1;
         target.px = macro ? model.width * 0.25 * Math.sin(t * 0.125) : 0;
         moving = !top;
       }
@@ -367,9 +363,14 @@ function Scene(props: Props) {
         Math.max(
           model.depth + 2.3,
           hero ? 10.15 : mode ? 10.35 : 8.95,
+          // The height of the turned board on screen, with room for its shadow.
           mode && w > 760 && !["Top Down", "Side View", "Static"].includes(mode)
-            ? model.depth * 0.96 + model.width * 0.38
-            : 0,
+            ? model.depth * 0.95 +
+                model.width * 0.43 +
+                (mode === "Cinematic Auto" ? 3 : 1.2)
+            : !hero
+              ? model.depth * 0.94 + model.width * 0.17 + 1.9
+              : 0,
         ),
     );
     const exp = cam.exp,

@@ -241,8 +241,7 @@ export default function ASMR() {
         (s.scene === "Studio White" ? "day" : "")
       }
       style={{
-        background:
-          "radial-gradient(ellipse at 42% 40%," + hot + "," + cool + " 82%)",
+        background: `color-mix(in srgb, ${hot} 50%, ${cool})`,
       }}
     >
       <div className="listenBoard">
@@ -252,9 +251,6 @@ export default function ASMR() {
         <>
           <div className="listenHead">
             <div>
-              <div className="tag">
-                <i /> SOUND LAB / 02
-              </div>
               <h2>
                 Keyboard ASMR<span>.</span>
               </h2>

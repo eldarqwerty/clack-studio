@@ -23,6 +23,24 @@ export type Props = {
   scroll?: { current: number };
   onFail?: () => void;
 };
+// Two-character legends sit one above the other, as on the 3D keycaps.
+function Legend({ c, k }: { c: Config; k: Key }) {
+  const text = engravingFor(k, c);
+  const pair = /^\S \S$/.test(text);
+  return (
+    <text
+      fontSize={text.length === 1 ? 0.32 : pair ? 0.24 : 0.19}
+      fontWeight="600"
+      fill={c.inks?.[k.code] || c.legend}
+    >
+      {(pair ? text.split(" ") : [text]).map((line, i) => (
+        <tspan key={i} x=".18" y={(text.length === 1 ? 0.4 : 0.32) + i * 0.29}>
+          {line}
+        </tspan>
+      ))}
+    </text>
+  );
+}
 export function Preview({
   c,
   interactive = false,
@@ -74,8 +92,16 @@ export function Preview({
         y={-d / 2 - 0.05}
         width={w + 0.1}
         height={d + 0.1}
-        fill="#262525"
+        fill={caseColor(c)}
         rx=".1"
+      />
+      <rect
+        x={-w / 2 - 0.05}
+        y={-d / 2 - 0.05}
+        width={w + 0.1}
+        height={d + 0.1}
+        rx=".1"
+        opacity=".2"
       />
       {keys.map((k) => (
         <g
@@ -127,15 +153,7 @@ export function Preview({
               />
             ))
           ) : (
-            <text
-              x=".18"
-              y=".35"
-              fontSize={k.label.length === 1 ? 0.24 : 0.154}
-              fontWeight="600"
-              fill={c.inks?.[k.code] || c.legend}
-            >
-              {engravingFor(k, c)}
-            </text>
+            <Legend c={c} k={k} />
           )}
         </g>
       ))}

@@ -38,7 +38,6 @@ export function TonePicker() {
     <div className="tonePicker">
       <div className="between">
         <b>Typing sound</b>
-        <small>WEB AUDIO</small>
       </div>
       <div className="segments" role="group" aria-label="Typing sound">
         {tones.map((tone) => (

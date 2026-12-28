@@ -297,10 +297,7 @@ export default function Studio() {
         ) : (
           <>
             <div className="toolrow">
-              <div className="tag">
-                <i />
-                {photo ? "PHOTO MODE" : "MODEL 01 / " + c.size}
-              </div>
+              {photo && <div className="tag">Photo mode</div>}
               <div className="toolbar">
                 {tools.map(([title, Icon, fn, disabled]) => (
                   <button
@@ -440,7 +437,6 @@ export default function Studio() {
                   select(undefined);
                 }}
               >
-                <small>0{i + 1}</small>
                 {t}
               </button>
             ))}
