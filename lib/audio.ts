@@ -1,6 +1,9 @@
 import type { Finish, Plate, Switch, Tone } from "./board";
 import { takeFor } from "./recordings";
-let ctx: AudioContext | undefined, out: GainNode, analyser: AnalyserNode;
+let ctx: AudioContext | undefined,
+  out: GainNode,
+  analyser: AnalyserNode,
+  wave: AnalyserNode;
 let board: GainNode, chassis: BiquadFilterNode[];
 let noise: AudioBuffer;
 export function level(n: number) {
@@ -8,6 +11,10 @@ export function level(n: number) {
 }
 export function scope() {
   return ctx ? analyser : undefined;
+}
+// A longer window than the keyboard display uses, for the Sound Lab waveform.
+export function waveform() {
+  return ctx ? wave : undefined;
 }
 let mix = { keyboard: 1, space: 1 };
 export function setMix(keyboard = 1, space = 1) {
@@ -20,6 +27,8 @@ export function audioBus() {
     out = ctx.createGain();
     analyser = ctx.createAnalyser();
     analyser.fftSize = 1024;
+    wave = ctx.createAnalyser();
+    wave.fftSize = 4096;
     const limiter = ctx.createDynamicsCompressor();
     limiter.threshold.value = -10;
     limiter.ratio.value = 8;
@@ -44,6 +53,7 @@ export function audioBus() {
       .connect(chassis[1])
       .connect(chassis[2])
       .connect(out);
+    out.connect(wave);
     out.connect(analyser).connect(limiter).connect(ctx.destination);
     noise = ctx.createBuffer(
       1,
