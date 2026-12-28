@@ -1,6 +1,7 @@
 import { test, expect, APIRequestContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { initial } from "../lib/board";
+import { configSchema, initial } from "../lib/board";
+import { designPath } from "../lib/link";
 import { dailyLimit, pageSize } from "../lib/gallery";
 import { official } from "../lib/official";
 // Matches ADMIN_EMAILS in playwright.config.ts.
@@ -205,4 +206,62 @@ test("a guest design is published from Studio with a preview", async ({
   await page.getByPlaceholder("Search builds").fill(title);
   await expect(page.getByText("No builds match these filters.")).toBeVisible();
   expect(errors).toEqual([]);
+});
+test("links show the keyboard to messengers and open the design", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(60000);
+  const picture = async (html: string) => {
+    const url = new URL(
+      html
+        .match(/property="og:image" content="([^"]+)"/)![1]
+        .replaceAll("&amp;", "&"),
+    );
+    const r = await request.get(url.pathname + url.search);
+    expect(r.headers()["content-type"]).toBe("image/png");
+    return r.body();
+  };
+  const html = async (path: string) => (await request.get(path)).text();
+  const usual = await picture(await html("/"));
+  const { config, name } = official[0];
+  const c = configSchema.parse(config);
+  const path = designPath(c, name);
+  const shared = await html(path);
+  expect(shared).toContain(`<title>${name} | CLACK</title>`);
+  expect((await picture(shared)).equals(usual)).toBe(false);
+  // Broken links fall back to the usual picture instead of an error.
+  expect((await picture(await html("/studio?d=%25%25"))).equals(usual)).toBe(
+    true,
+  );
+  await register(request, "Link author");
+  const title = "Link-" + randomUUID().slice(0, 8);
+  const b = await (
+    await request.post("/api/builds", {
+      data: { name: title, configuration: c, isPublic: false },
+    })
+  ).json();
+  expect(await html("/gallery?build=" + b.id)).not.toContain(title);
+  expect(
+    (await (await request.get("/og?build=" + b.id)).body()).equals(usual),
+  ).toBe(true);
+  expect(
+    (
+      await request.patch("/api/builds/" + b.id, { data: { isPublic: true } })
+    ).ok(),
+  ).toBeTruthy();
+  const published = await html("/gallery?build=" + b.id);
+  expect(published).toContain(`<title>${title} | CLACK</title>`);
+  expect((await picture(published)).equals(usual)).toBe(false);
+  const size = page.locator(".sizePicker button[aria-pressed='true']");
+  await page.goto(path);
+  await expect(size).toHaveText(c.size);
+  await expect(page).toHaveURL(/\/studio$/);
+  // The first kind of link kept the design after the # sign.
+  const old = Buffer.from(
+    JSON.stringify({ ...initial, size: "100%" }),
+  ).toString("base64");
+  await page.goto("/");
+  await page.goto("/studio#design=" + old);
+  await expect(size).toHaveText("100%");
 });

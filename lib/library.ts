@@ -1,5 +1,6 @@
 import { Build, Score, Config, configSchema } from "./board";
 import { Page } from "./gallery";
+import { designPath, readName, unpack } from "./link";
 import { api, useStore } from "./store";
 export function localList<T>(key: string): T[] {
   try {
@@ -92,30 +93,28 @@ export function record(score: Omit<Score, "createdAt">) {
     ...localList<Score>("results"),
   ]);
 }
-export function share(c: Config) {
-  return (
-    location.origin +
-    "/studio#design=" +
-    btoa(
-      String.fromCharCode(
-        ...new TextEncoder().encode(JSON.stringify({ ...c, art: {} })),
-      ),
-    )
-  );
-}
+export const share = (c: Config, name: string) =>
+  location.origin + designPath(c, name);
 export function readShare() {
-  if (!location.hash.startsWith("#design=")) return;
+  const query = new URLSearchParams(location.search),
+    // Links made before the design moved into the query keep working.
+    old = location.hash.startsWith("#design=");
+  if (!old && !query.has("d")) return;
   try {
-    const c = configSchema.parse(
-      JSON.parse(
-        new TextDecoder().decode(
-          Uint8Array.from(atob(location.hash.slice(8)), (ch) =>
-            ch.charCodeAt(0),
+    const c = old
+      ? configSchema.parse(
+          JSON.parse(
+            new TextDecoder().decode(
+              Uint8Array.from(atob(location.hash.slice(8)), (ch) =>
+                ch.charCodeAt(0),
+              ),
+            ),
           ),
-        ),
-      ),
-    );
-    useStore.getState().load(c, "Shared Model 01");
+        )
+      : unpack(query.get("d")!);
+    useStore
+      .getState()
+      .load(c, (!old && readName(query.get("n"))) || "Shared Model 01");
   } catch {
     useStore.getState().toast("Invalid design link");
   }
