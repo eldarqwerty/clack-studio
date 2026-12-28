@@ -93,6 +93,8 @@ describe("typing metrics", () => {
 });
 
 import { patterns, step, settings, defaultSession } from "../lib/session";
+import { readFileSync } from "node:fs";
+import { groupFor, recordings } from "../lib/recordings";
 import { engravingFor, hasIcon, winSquares } from "../lib/legends";
 describe("CLACK 2", () => {
   it("uses physical keys from each layout for all ASMR patterns", () => {
@@ -138,6 +140,59 @@ describe("CLACK 2", () => {
     expect(c.y).toBeGreaterThan(a.y + a.side);
     expect(d.x + d.side).toBeCloseTo(60);
     expect(d.y + d.side).toBeCloseTo(70);
+  });
+  it("keeps the switches of official builds when the list grows", () => {
+    expect(presets.map((p) => p.config.switch)).toEqual([
+      "Creamy Yellow",
+      "Creamy Blue",
+      "Oil King",
+      "Milky Yellow",
+      "Silent Red",
+      "North Pole",
+      "Linear",
+      "Tactile",
+      "Clicky",
+      "Creamy Yellow",
+      "North Pole",
+      "Oil King",
+      "Milky Yellow",
+      "Silent Red",
+      "North Pole",
+      "Linear",
+      "Tactile",
+      "Clicky",
+    ]);
+  });
+  it("packs distinct press and release takes inside each recording", () => {
+    for (const [name, r] of Object.entries(recordings)) {
+      expect(switches).toContain(name);
+      const wav = readFileSync("public" + r.file);
+      expect(wav.readUInt16LE(22)).toBe(1);
+      expect(wav.readUInt32LE(24)).toBe(48000);
+      const frames = (wav.length - 44) / 2;
+      expect(r.key.length).toBeGreaterThanOrEqual(7);
+      expect(r.big.length).toBeGreaterThanOrEqual(3);
+      expect(r.space.length).toBeGreaterThanOrEqual(1);
+      let end = 0;
+      for (const [press, a, lift, b] of [...r.key, ...r.big, ...r.space]) {
+        expect(press).toBeGreaterThanOrEqual(end);
+        expect(lift).toBeGreaterThanOrEqual(press + a);
+        end = lift + b;
+        // The hit lands within 12 ms, so there is no silence before it.
+        let peak = 0,
+          at = 0;
+        for (let i = 0; i < a; i++) {
+          const v = Math.abs(wav.readInt16LE(44 + (press + i) * 2));
+          if (v > peak) [peak, at] = [v, i];
+        }
+        expect(at / 48).toBeLessThan(12);
+        expect(peak).toBeLessThan(32767);
+      }
+      expect(end).toBeLessThanOrEqual(frames);
+    }
+    expect(groupFor("Space")).toBe("space");
+    expect(groupFor("NumpadEnter")).toBe("big");
+    expect(groupFor("KeyQ")).toBe("key");
   });
   it("rejects remote URLs and invalid display settings", () => {
     expect(

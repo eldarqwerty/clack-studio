@@ -192,6 +192,8 @@ export const switches = [
   "Milky Yellow",
   "Silent Red",
   "North Pole",
+  "Topre Purple Hybrid",
+  "EG Oreo",
 ] as const;
 export type Switch = (typeof switches)[number];
 export const tones = [
@@ -213,6 +215,13 @@ export const specs: Record<Switch, [string, string, string, string]> = {
   "Milky Yellow": ["#ede198", "50 gf", "Gateron KS-3 Pro · linear", "4.0 mm"],
   "Silent Red": ["#e2777b", "45 cN", "Cherry MX2A · linear", "3.7 mm"],
   "North Pole": ["#c2dbd5", "50 gf", "Gateron Yellow · linear", "3.8 mm"],
+  "Topre Purple Hybrid": [
+    "#8d78b5",
+    "Rubber dome",
+    "Topre · PBT keycaps",
+    "4.0 mm",
+  ],
+  "EG Oreo": ["#d8d6d2", "45 gf", "Everglide · tactile", "4.0 mm"],
 };
 export const finishes = [
   "Matte Plastic",
@@ -461,7 +470,8 @@ export const presets = themes.map(
       finish: finishes[i % 3],
       size: sizes[(i + 2) % 5],
       tone: "Stock",
-      switch: switches[(i + 3) % switches.length],
+      // Official builds keep their original nine voices as the list grows.
+      switch: switches[(i + 3) % 9],
       light: "Off",
       led: "#ff5914",
       brightness: 0.65,

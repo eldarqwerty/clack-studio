@@ -63,7 +63,7 @@ test("keyboard sizes, switch audition and local persistence", async ({
   );
   await expect(page.getByRole("button", { name: /Play sample/ })).toBeVisible();
   await page.getByLabel("Sample style").selectOption("Fast");
-  await page.getByLabel(/Switches · 9/).selectOption("Milky Yellow");
+  await page.getByLabel(/Switches · 11/).selectOption("Milky Yellow");
   await page.getByRole("button", { name: /Play sample/ }).click();
   await page.waitForTimeout(400);
   await page.screenshot({ path: "test-results/lab.png" });

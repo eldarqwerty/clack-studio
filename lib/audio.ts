@@ -1,4 +1,5 @@
 import type { Switch, Tone } from "./board";
+import { takeFor } from "./recordings";
 let ctx: AudioContext | undefined, out: GainNode, analyser: AnalyserNode;
 let noise: AudioBuffer;
 export function level(n: number) {
@@ -55,8 +56,25 @@ export function strike(
   const trim = mix.keyboard * (code === "Space" ? mix.space : 1);
   if (!trim) return;
   out.gain.setTargetAtTime(volume, a.currentTime, 0.003);
-  const [body, contact, bump, click, tail, gain] = voices[type];
   const [pitch, edge, attack, resonance, loudness] = profiles[tone];
+  const take = takeFor(type, code, release);
+  if (take) {
+    const source = a.createBufferSource(),
+      shelf = a.createBiquadFilter(),
+      v = a.createGain();
+    source.buffer = take.buffer;
+    // Tones tune the recording gently. Stock plays it as recorded.
+    source.playbackRate.value =
+      (1 + (pitch - 1) * 0.4) * (0.985 + Math.random() * 0.03);
+    shelf.type = "highshelf";
+    shelf.frequency.value = 1800;
+    shelf.gain.value = 20 * Math.log10(edge * attack);
+    v.gain.value = trim * loudness * (0.94 + Math.random() * 0.12);
+    source.connect(shelf).connect(v).connect(out);
+    source.start(0, take.offset, take.duration);
+    return;
+  }
+  const [body, contact, bump, click, tail, gain] = voices[type];
   const time = a.currentTime,
     big = /Space|Shift|Enter|Backspace/.test(code);
   const f =
@@ -147,6 +165,9 @@ const voices: Record<Switch, number[]> = {
   "Milky Yellow": [310, 1160, 0, 0, 0.94, 0.93],
   "Silent Red": [214, 760, 0, 0, 0.55, 0.43],
   "North Pole": [396, 1770, 0, 0, 0.83, 0.93],
+  // Stand-ins while a recording loads or when it is unavailable.
+  "Topre Purple Hybrid": [205, 820, 0.3, 0, 0.9, 0.9],
+  "EG Oreo": [225, 880, 0.45, 0, 0.85, 0.9],
 };
 // Tuning can be applied independently to every switch.
 const profiles: Record<Tone, number[]> = {

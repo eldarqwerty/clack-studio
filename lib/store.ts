@@ -3,6 +3,7 @@ import { cloud } from "./cloud";
 import { create } from "zustand";
 import { Config, initial, User, configSchema, boardFor } from "./board";
 import { strike, level } from "./audio";
+import { prepare } from "./recordings";
 type State = {
   c: Config;
   past: Config[];
@@ -131,11 +132,24 @@ export function hydrate() {
       });
   } catch {}
   useStore.setState({ ready: true });
+  let voice: Config["switch"] | undefined;
+  function load(type: Config["switch"]) {
+    if (type === voice) return;
+    voice = type;
+    void prepare(type, true).then((ok) => {
+      if (!ok && useStore.getState().c.switch === type)
+        useStore
+          .getState()
+          .toast("Recording unavailable. Playing a synthesized version.");
+    });
+  }
+  load(useStore.getState().c.switch);
   if (cloud)
     void api<{ user: User | null }>("me")
       .then(({ user }) => useStore.setState({ user }))
       .catch(() => {});
   return useStore.subscribe(({ c, id, name, volume, muted }) => {
+    load(c.switch);
     try {
       localStorage.setItem(
         "clack-v1",

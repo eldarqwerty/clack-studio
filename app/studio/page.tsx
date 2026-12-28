@@ -26,7 +26,7 @@ import {
 import Advanced from "@/components/Advanced";
 import Board, { View } from "@/components/Board";
 import { LayoutPicker, TonePicker } from "@/components/Controls";
-import { Layers, Switches, Volume } from "@/components/Common";
+import { Layers, SoundNote, Switches, Volume } from "@/components/Common";
 import { Modal } from "@/components/Modal";
 import {
   cases,
@@ -520,7 +520,7 @@ export default function Studio() {
                 <Volume />
                 <h4>Mechanical switches</h4>
                 <Switches compact />
-                <p>Sound simulations inspired by real switches.</p>
+                <SoundNote />
               </>
             )}
             {tab === 3 && (

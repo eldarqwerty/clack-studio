@@ -324,3 +324,41 @@ test("rotating a settled board reuses GPU buffers and rendering stops at rest", 
     })
     .toBe(true);
 });
+test("recorded switches load on demand and fall back to synthesis", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const start = AudioBufferSourceNode.prototype.start;
+    const counts = { recorded: 0, synth: 0 };
+    Object.assign(window, { counts });
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      counts[this.buffer!.duration > 1 ? "recorded" : "synth"]++;
+      return start.apply(this, args);
+    };
+  });
+  const counts = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { counts: { recorded: number; synth: number } })
+          .counts,
+    );
+  const files: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith(".wav")) files.push(new URL(r.url()).pathname);
+  });
+  await page.goto("/sound-lab");
+  await expect(page.locator(".board canvas")).toBeVisible();
+  expect(files).toEqual([]);
+  await page.getByRole("button", { name: /EG Oreo/ }).click();
+  await expect.poll(async () => (await counts()).recorded).toBe(2);
+  await page.keyboard.press("Space");
+  await expect.poll(async () => (await counts()).recorded).toBe(4);
+  expect((await counts()).synth).toBe(0);
+  expect(files).toEqual(["/sounds/eg-oreo.wav"]);
+  await expect(page.getByText("Real recording.")).toBeVisible();
+  await page.route("**/sounds/*.wav", (route) => route.abort());
+  await page.getByRole("button", { name: /Topre Purple Hybrid/ }).click();
+  await expect(page.getByText(/Recording unavailable/)).toBeVisible();
+  await expect.poll(async () => (await counts()).synth).toBeGreaterThan(0);
+  expect((await counts()).recorded).toBe(4);
+});

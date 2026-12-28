@@ -2,6 +2,7 @@
 import { sizes, tones, boardFor, layoutNames } from "@/lib/board";
 import { useStore, keyDown, keyUp } from "@/lib/store";
 import { strike } from "@/lib/audio";
+import { releaseFocus } from "./Common";
 import { useState, useEffect, useRef } from "react";
 import { Play, Square } from "lucide-react";
 
@@ -44,7 +45,8 @@ export function TonePicker() {
           <button
             key={tone}
             aria-pressed={tone === c.tone}
-            onClick={() => {
+            onClick={(e) => {
+              releaseFocus(e);
               if (tone !== c.tone) change({ tone });
               if (!muted && volume)
                 strike(c.switch, "KeyA", false, volume, tone);
