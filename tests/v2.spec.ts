@@ -44,7 +44,15 @@ test("ASMR playback, immersive controls and settings", async ({ page }) => {
   });
   await page.getByLabel("Camera").selectOption("Static");
   await page.getByLabel("Pattern").selectOption("Spacebar ASMR");
+  await expect(page.getByLabel("Rain volume")).toBeVisible();
   await page.getByLabel("Ambience").selectOption("Ocean Waves");
+  const levels = () =>
+    page.evaluate(() => JSON.parse(localStorage.getItem("clack-session")!));
+  const before = await levels();
+  await page.getByLabel("Ocean volume").fill("0.75");
+  await expect
+    .poll(levels)
+    .toEqual({ ...before, ambient: "Ocean Waves", ambientLevel: 0.75 });
   await page.getByLabel("Sleep timer").selectOption("5");
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect

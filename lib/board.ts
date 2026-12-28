@@ -55,11 +55,11 @@ const rows: Entry[][] = [
   ],
   [
     ["ControlLeft", "Ctrl", 1.25],
-    ["MetaLeft", "⌘", 1.25],
+    ["MetaLeft", "Win", 1.25],
     ["AltLeft", "Alt", 1.25],
     ["Space", "", 6.25, "space"],
     ["AltRight", "Alt", 1.25],
-    ["MetaRight", "⌘", 1.25],
+    ["MetaRight", "Win", 1.25],
     ["Fn", "Fn", 1.25, "accent"],
     ["ControlRight", "Ctrl", 1.25],
   ],

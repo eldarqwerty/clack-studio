@@ -1,5 +1,5 @@
 "use client";
-import { engravingFor } from "@/lib/legends";
+import { engravingFor, hasIcon, winSquares } from "@/lib/legends";
 import type { Session } from "@/lib/session";
 import { memo, Component, ReactNode, useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
@@ -115,6 +115,17 @@ export function Preview({
               width={k.w - 0.24}
               height={k.h - 0.32}
             />
+          ) : hasIcon(k) && engravingFor(k, c) ? (
+            winSquares(0.18, 0.2, 0.17).map((s) => (
+              <rect
+                key={s.x + "," + s.y}
+                x={s.x}
+                y={s.y}
+                width={s.side}
+                height={s.side}
+                fill={c.inks?.[k.code] || c.legend}
+              />
+            ))
           ) : (
             <text
               x=".18"

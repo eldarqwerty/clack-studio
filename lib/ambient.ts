@@ -11,6 +11,18 @@ export const ambiences = [
   "Ocean Waves",
 ] as const;
 export type Ambient = (typeof ambiences)[number];
+// Short names for the volume control next to the ambience selector.
+export const ambientNames: Record<Ambient, string> = {
+  None: "Ambient",
+  "Rainy Window": "Rain",
+  "Night Room": "Night",
+  "Cozy Cafe": "Cafe",
+  Fireplace: "Fire",
+  Thunderstorm: "Storm",
+  "Brown Noise": "Noise",
+  Forest: "Forest",
+  "Ocean Waves": "Ocean",
+};
 // Generate the sound bed and the occasional transients independently.
 // Periodic filters keep moving across noise buffer boundaries.
 export function atmosphere(kind: Ambient, amount: number) {

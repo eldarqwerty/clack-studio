@@ -93,7 +93,7 @@ describe("typing metrics", () => {
 });
 
 import { patterns, step, settings, defaultSession } from "../lib/session";
-import { engravingFor } from "../lib/legends";
+import { engravingFor, hasIcon, winSquares } from "../lib/legends";
 describe("CLACK 2", () => {
   it("uses physical keys from each layout for all ASMR patterns", () => {
     for (const size of sizes)
@@ -119,6 +119,25 @@ describe("CLACK 2", () => {
     expect(engravingFor(key, { ...initial, language: "Russian" })).toBe("А");
     expect(engravingFor(key, { ...initial, language: "EN / RU" })).toBe("F А");
     expect(engravingFor(key, { ...initial, language: "Blank" })).toBe("");
+  });
+  it("prints the four-square icon on Win keys in every size and language", () => {
+    const counts = sizes.map((size) => {
+      const icons = boardFor(size).keys.filter(hasIcon);
+      expect(icons.every((k) => /^Meta(Left|Right)$/.test(k.code))).toBe(true);
+      for (const language of ["English", "Russian", "EN / RU"] as const)
+        for (const k of icons)
+          expect(engravingFor(k, { ...initial, language })).toBe("Win");
+      expect(engravingFor(icons[0], { ...initial, language: "Blank" })).toBe(
+        "",
+      );
+      return icons.length;
+    });
+    expect(counts).toEqual([2, 1, 1, 2, 2]);
+    const [a, b, c, d] = winSquares(10, 20, 50);
+    expect(b.x).toBeGreaterThan(a.x + a.side);
+    expect(c.y).toBeGreaterThan(a.y + a.side);
+    expect(d.x + d.side).toBeCloseTo(60);
+    expect(d.y + d.side).toBeCloseTo(70);
   });
   it("rejects remote URLs and invalid display settings", () => {
     expect(

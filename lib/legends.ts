@@ -18,6 +18,17 @@ export function engravingFor(k: Key, c: Config) {
       ? rus
       : k.label.split(" ").at(-1) + " " + rus;
 }
+// The Win key prints four squares instead of its text label.
+export const hasIcon = (k: Key) => k.label === "Win";
+export function winSquares(x: number, y: number, size: number) {
+  const side = size * 0.45,
+    step = size - side;
+  return [0, 1, 2, 3].map((i) => ({
+    x: x + (i % 2) * step,
+    y: y + Math.floor(i / 2) * step,
+    side,
+  }));
+}
 function font(f: Config["font"], size: number) {
   const [weight, family] = {
     Classic: ["600", "Arial"],
@@ -130,7 +141,15 @@ export function printing(
         space ? c.spaceFont : c.font,
         (space ? 56 : double ? 65 : label.length === 1 ? 90 : 57) * c.fontSize,
       );
-      if (double) {
+      if (hasIcon(k)) {
+        const icon = 58 * c.fontSize;
+        for (const s of winSquares(
+          left - (icon * pos) / 2,
+          [83, h / 2, h - 83][pos] - icon / 2,
+          icon,
+        ))
+          ctx.fillRect(s.x, s.y, s.side, s.side);
+      } else if (double) {
         const [a, b] = label.split(" ");
         ctx.fillText(a, left, h * 0.3, w - 54);
         ctx.fillText(b, left, h * 0.7, w - 54);

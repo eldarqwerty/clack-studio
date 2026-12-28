@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { useStore, keyDown, keyUp } from "@/lib/store";
 import { audioBus, closeAudio, level, setMix } from "@/lib/audio";
-import { ambiences, atmosphere } from "@/lib/ambient";
+import { ambiences, ambientNames, atmosphere } from "@/lib/ambient";
 import {
   Session,
   cameras,
@@ -225,7 +225,6 @@ export default function ASMR() {
   const volumes = {
     "Master Volume": muted ? 0 : volume,
     "Keyboard Volume": s.keyboard,
-    "Ambient Volume": s.ambientLevel,
     "Spacebar Volume": s.space,
   };
   const stamp = remaining
@@ -355,6 +354,19 @@ export default function ASMR() {
                 value={s.ambient}
                 choose={(v) => change({ ambient: v as Session["ambient"] })}
               />
+              <label className="pace">
+                <small>{ambientNames[s.ambient]} volume</small>
+                <input
+                  aria-label={ambientNames[s.ambient] + " volume"}
+                  type="range"
+                  min="0"
+                  max="1"
+                  step=".01"
+                  disabled={s.ambient === "None"}
+                  value={s.ambientLevel}
+                  onChange={(e) => change({ ambientLevel: +e.target.value })}
+                />
+              </label>
               <Choice
                 title="Camera"
                 items={cameras}
@@ -412,8 +424,7 @@ export default function ASMR() {
                       onChange={(e) =>
                         i
                           ? change({
-                              [["", "keyboard", "ambientLevel", "space"][i]]:
-                                +e.target.value,
+                              [["", "keyboard", "space"][i]]: +e.target.value,
                             })
                           : sound(+e.target.value)
                       }
