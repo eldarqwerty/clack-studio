@@ -16,6 +16,7 @@ model User {
  builds KeyboardBuild[]
  results TypingResult[]
  likes Like[]
+ reports Report[]
 }
 model Session {
  id String @id
@@ -32,9 +33,13 @@ model KeyboardBuild {
  isPublic Boolean @default(false)
  createdAt DateTime @default(now())
  updatedAt DateTime @updatedAt
+ publishedAt DateTime?
+ hiddenAt DateTime?
  likes Like[]
+ reports Report[]
  @@index([userId])
  @@index([isPublic,createdAt])
+ @@index([isPublic,publishedAt])
 }
 model Like {
  userId String
@@ -42,6 +47,17 @@ model Like {
  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
  build KeyboardBuild @relation(fields:[buildId],references:[id],onDelete:Cascade)
  @@id([userId,buildId])
+}
+model Report {
+ userId String
+ buildId String
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ build KeyboardBuild @relation(fields:[buildId],references:[id],onDelete:Cascade)
+ reason String
+ resolved Boolean @default(false)
+ createdAt DateTime @default(now())
+ @@id([userId,buildId])
+ @@index([buildId,resolved])
 }
 model TypingResult {
  id String @id @default(cuid())

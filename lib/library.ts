@@ -1,4 +1,5 @@
 import { Build, Score, Config, configSchema } from "./board";
+import { Page } from "./gallery";
 import { api, useStore } from "./store";
 export function localList<T>(key: string): T[] {
   try {
@@ -42,6 +43,33 @@ export async function saveBuild(
   ]);
   return item;
 }
+export async function listBuilds(atLeast = 1) {
+  if (!useStore.getState().user) {
+    const items = localList<Build>("builds");
+    return { items, total: items.length };
+  }
+  const items: Build[] = [];
+  let next: number | null = 0,
+    total = 0;
+  while (next !== null && items.length < atLeast) {
+    const page: Page & { total: number } = await api("builds?skip=" + next);
+    items.push(...page.items);
+    next = page.next;
+    total = page.total;
+  }
+  return { items, total };
+}
+// Copies the builds made before signing in to the account. Each one leaves the
+// browser only after the server has accepted it.
+export async function adoptBuilds() {
+  for (const b of localList<Build>("builds").reverse()) {
+    await saveBuild(b.name, b.configuration);
+    writeList(
+      "builds",
+      localList<Build>("builds").filter((item) => item.id !== b.id),
+    );
+  }
+}
 export async function removeBuild(b: Build) {
   if (b.id.startsWith("local-"))
     writeList(
@@ -49,7 +77,8 @@ export async function removeBuild(b: Build) {
       localList<Build>("builds").filter((t) => t.id !== b.id),
     );
   else await api("builds/" + b.id, "DELETE");
-  if (useStore.getState().id === b.id) useStore.setState({ id: "" });
+  if (useStore.getState().id === b.id)
+    useStore.setState({ id: "", live: false });
 }
 export function scores() {
   return useStore.getState().user

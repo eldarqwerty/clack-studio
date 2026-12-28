@@ -10,13 +10,15 @@ type State = {
   future: Config[];
   id: string;
   name: string;
+  // Whether the open build is currently in the Gallery.
+  live: boolean;
   user: User | null;
   ready: boolean;
   volume: number;
   muted: boolean;
   notice: string;
   change: (d: Partial<Config>, merge?: boolean) => void;
-  load: (config: Config, name?: string, id?: string) => void;
+  load: (config: Config, name?: string, id?: string, live?: boolean) => void;
   undo: (reverse?: boolean) => void;
   sound: (v: number, m?: boolean) => void;
   toast: (s: string) => void;
@@ -28,6 +30,7 @@ export const useStore = create<State>((set, get) => ({
   future: [],
   name: "My Model 01",
   id: "",
+  live: false,
   user: null,
   ready: false,
   volume: 0.65,
@@ -39,8 +42,8 @@ export const useStore = create<State>((set, get) => ({
       past: merge ? s.past : [...s.past.slice(-69), s.c],
       future: [],
     })),
-  load: (c, name = "My Model 01", id = "") =>
-    set({ c: configSchema.parse(c), id, name, past: [], future: [] }),
+  load: (c, name = "My Model 01", id = "", live = false) =>
+    set({ c: configSchema.parse(c), id, name, live, past: [], future: [] }),
   undo: (reverse = false) => {
     const { past, future, c } = get();
     if (reverse && future.length)
@@ -115,6 +118,9 @@ export async function api<T>(
     cache: "no-store",
   });
   const data = await r.json();
+  // The session has ended: show the signed-out state instead of failing again.
+  if (r.status === 401 && useStore.getState().user)
+    useStore.setState({ user: null, live: false });
   if (!r.ok) throw Error(data.error || "Please try again");
   return data;
 }
@@ -127,6 +133,7 @@ export function hydrate() {
         c: cfg.data,
         name: raw.name,
         id: raw.id,
+        live: raw.live === true,
         volume: raw.volume,
         muted: raw.muted,
       });
@@ -148,12 +155,12 @@ export function hydrate() {
     void api<{ user: User | null }>("me")
       .then(({ user }) => useStore.setState({ user }))
       .catch(() => {});
-  return useStore.subscribe(({ c, id, name, volume, muted }) => {
+  return useStore.subscribe(({ c, id, name, live, volume, muted }) => {
     load(c.switch);
     try {
       localStorage.setItem(
         "clack-v1",
-        JSON.stringify({ c, id, name, volume, muted }),
+        JSON.stringify({ c, id, name, live, volume, muted }),
       );
     } catch {}
   });

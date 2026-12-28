@@ -22,6 +22,7 @@ import {
   Check,
   ChevronDown,
   Rotate3D,
+  Globe,
 } from "lucide-react";
 import Advanced from "@/components/Advanced";
 import Board, { View } from "@/components/Board";
@@ -34,6 +35,7 @@ import {
   Volume,
 } from "@/components/Common";
 import { Modal } from "@/components/Modal";
+import { PublishDialog } from "@/components/Publish";
 import {
   cases,
   color,
@@ -117,7 +119,7 @@ function Range({
   );
 }
 export default function Studio() {
-  const { c, change, undo, past, future, name, id, toast, user, ready } =
+  const { c, change, undo, past, future, name, id, live, toast, user, ready } =
     useStore();
   const [tab, setTab] = useState(0),
     [selected, select] = useState<Key>(),
@@ -641,9 +643,29 @@ export default function Studio() {
               </>
             )}
           </motion.div>
+          {cloud && (
+            <div className="publishBar">
+              <button className="btn orange" onClick={() => show("Publish")}>
+                <Globe size={18} />
+                {user && live ? "Update in Gallery" : "Publish"}
+              </button>
+            </div>
+          )}
         </aside>
       )}
-      {modal && (
+      {modal === "Publish" && (
+        <PublishDialog
+          name={name}
+          c={c}
+          id={id}
+          live={live}
+          close={() => show("")}
+          done={(b) => {
+            useStore.setState({ name: b.name, id: b.id, live: true });
+          }}
+        />
+      )}
+      {modal && modal !== "Publish" && (
         <Modal title={modal} close={() => show("")}>
           {modal === "Share design" ? (
             <>
@@ -687,7 +709,11 @@ export default function Studio() {
                     modal.startsWith("Dup") ? "" : id,
                     form.has("publish") ? true : undefined,
                   );
-                  useStore.setState({ name: b.name, id: b.id });
+                  useStore.setState({
+                    name: b.name,
+                    id: b.id,
+                    live: b.isPublic,
+                  });
                   show("");
                   toast(user ? "Saved to profile" : "Saved on this device");
                 } catch (err) {
@@ -710,7 +736,11 @@ export default function Studio() {
                   }
                 />
               </label>
-              {user ? (
+              {user && live && !modal.startsWith("Dup") ? (
+                <p>
+                  This build is published. Saving updates it in the Gallery.
+                </p>
+              ) : user ? (
                 <label>
                   <input type="checkbox" name="publish" /> Publish to Gallery
                 </label>

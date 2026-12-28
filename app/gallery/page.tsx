@@ -1,57 +1,118 @@
 "use client";
 import { cloud } from "@/lib/cloud";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Heart, Search, ArrowUpRight, SlidersHorizontal } from "lucide-react";
+import { Flag, Heart, Search, SlidersHorizontal } from "lucide-react";
 import { Build, finishInfo, switches, presets } from "@/lib/board";
+import { GalleryView, Page, pageSize, reasons } from "@/lib/gallery";
+import { official } from "@/lib/official";
 import { useStore, api } from "@/lib/store";
-import { Palette } from "@/components/Common";
-import Board, { Preview } from "@/components/Board";
+import { Author, Card } from "@/components/Card";
+import Board from "@/components/Board";
 import { Modal } from "@/components/Modal";
 
+// Without a database the Gallery shows the official designs from the bundle.
+function bundled(): Build[] {
+  let favorites: string[] = [];
+  try {
+    favorites = JSON.parse(localStorage.getItem("clack-favorites") || "[]");
+  } catch {}
+  return [...official, ...presets].map(({ name, config }, i) => ({
+    id: "local-" + i,
+    name,
+    configuration: config,
+    isPublic: true,
+    user: { official: true, name: "CLACK" },
+    liked: favorites.includes(name),
+    likes: 0,
+  }));
+}
 export default function Gallery() {
   const [items, list] = useState<Build[]>([]),
-    [active, set] = useState(""),
-    [pending, loading] = useState(true);
+    [next, more] = useState<number | null>(null),
+    [active, set] = useState<Build>(),
+    [pending, loading] = useState(true),
+    [failed, fail] = useState(false);
   const [q, search] = useState(""),
+    [query, submit] = useState(""),
     [sort, order] = useState("Newest"),
-    [filter, choose] = useState("");
+    [filter, choose] = useState(""),
+    [view, show] = useState<GalleryView>("published"),
+    [shown, reveal] = useState(pageSize),
+    [reporting, report] = useState(false);
   const { user, load, toast } = useStore(),
     router = useRouter();
+  const request = useRef(0);
   useEffect(() => {
-    if (!cloud) {
-      let favorites: string[] = [];
+    const wait = setTimeout(() => submit(q.trim()), 250);
+    return () => clearTimeout(wait);
+  }, [q]);
+  const fetchPage = useCallback(
+    async (skip: number) => {
+      const turn = ++request.current;
+      loading(true);
+      fail(false);
       try {
-        favorites = JSON.parse(localStorage.getItem("clack-favorites") || "[]");
-      } catch {}
-      list(
-        presets.map(({ name, config }, i) => ({
-          id: "preset-" + (i + 1),
-          name,
-          configuration: config,
-          isPublic: true,
-          user: { official: true, name: "CLACK" },
-          liked: favorites.includes(name),
-          likes: 0,
-        })),
-      );
-      loading(false);
-      return;
-    }
-    api<Build[]>("gallery")
-      .then(list)
-      .catch(() => toast("Unable to load builds"))
-      .finally(() => loading(false));
-  }, [user, toast]);
-  const visible = items.filter(
-    (b) =>
-      (!filter || b.configuration.switch === filter) &&
-      (b.name + " " + b.user.name).toLowerCase().includes(q.toLowerCase()),
+        const page = await api<Page>(
+          "gallery?" +
+            new URLSearchParams({
+              q: query,
+              switch: filter,
+              sort,
+              view,
+              skip: String(skip),
+            }),
+        );
+        if (turn !== request.current) return;
+        list((now) => {
+          if (!skip) return page.items;
+          const known = new Set(now.map((b) => b.id));
+          return [...now, ...page.items.filter((b) => !known.has(b.id))];
+        });
+        more(page.next);
+      } catch {
+        if (turn === request.current) fail(true);
+      } finally {
+        if (turn === request.current) loading(false);
+      }
+    },
+    [query, filter, sort, view],
   );
-  if (sort === "Popular") visible.sort((a, b) => b.likes - a.likes);
-  if (sort === "Favorites first")
-    visible.sort((a, b) => Number(b.liked) - Number(a.liked));
-  const selected = items.find((b) => b.id === active);
+  const account = user?.id;
+  useEffect(() => {
+    if (cloud) void fetchPage(0);
+    else {
+      list(bundled());
+      loading(false);
+    }
+  }, [fetchPage, account]);
+  useEffect(() => {
+    const id = new URLSearchParams(location.search).get("build");
+    if (!id || !cloud) return;
+    history.replaceState(null, "", location.pathname);
+    api<Build>("builds/" + encodeURIComponent(id))
+      .then(set)
+      .catch(() => toast("This build is no longer in the Gallery"));
+  }, [toast]);
+  let visible = items;
+  if (!cloud) {
+    visible = items.filter(
+      (b) =>
+        (!filter || b.configuration.switch === filter) &&
+        b.name.toLowerCase().includes(query.toLowerCase()),
+    );
+    if (sort === "Favorites first")
+      visible.sort((a, b) => Number(b.liked) - Number(a.liked));
+  }
+  const rest = cloud ? next !== null : visible.length > shown;
+  if (!cloud) visible = visible.slice(0, shown);
+  const selected = active && (items.find((b) => b.id === active.id) || active);
+  function patch(b: Build, updates: Partial<Build>) {
+    list((now) =>
+      now.map((item) => (item.id === b.id ? { ...item, ...updates } : item)),
+    );
+    set((now) => (now?.id === b.id ? { ...now, ...updates } : now));
+  }
   async function like(b: Build) {
     if (!cloud) {
       const updated = items.map((it) =>
@@ -73,19 +134,31 @@ export default function Gallery() {
       return;
     }
     try {
-      const updates = await api<{ liked: boolean; likes: number }>(
-        "builds/" + b.id + "/like",
-        "POST",
-        { liked: !b.liked },
-      );
-      list((items) =>
-        items.map((item) =>
-          item.id === b.id ? { ...item, ...updates } : item,
+      patch(
+        b,
+        await api<{ liked: boolean; likes: number }>(
+          "builds/" + b.id + "/like",
+          "POST",
+          { liked: !b.liked },
         ),
       );
     } catch (err) {
       toast((err as Error).message);
     }
+  }
+  async function review(b: Build, hidden: boolean) {
+    try {
+      await api("builds/" + b.id + "/review", "POST", { hidden });
+      toast(hidden ? "Hidden from the Gallery" : "Visible in the Gallery");
+      close();
+      await fetchPage(0);
+    } catch (err) {
+      toast((err as Error).message);
+    }
+  }
+  function close() {
+    set(undefined);
+    report(false);
   }
   const likeButton = (b: Build) => (
     <button
@@ -114,10 +187,23 @@ export default function Gallery() {
             <input
               type="search"
               placeholder="Search builds"
+              maxLength={60}
               value={q}
               onChange={(e) => search(e.target.value)}
             />
           </label>
+          {user?.admin && (
+            <select
+              className="field"
+              aria-label="Moderation"
+              value={view}
+              onChange={(e) => show(e.target.value as GalleryView)}
+            >
+              <option value="published">Published</option>
+              <option value="reported">Reported</option>
+              <option value="hidden">Hidden</option>
+            </select>
+          )}
           <select
             className="field"
             aria-label="Filter switches"
@@ -144,38 +230,43 @@ export default function Gallery() {
           </select>
         </div>
       </div>
-      <section className="gridBuilds">
+      <section className="gridBuilds" aria-busy={pending}>
         {visible.map((b) => (
-          <article key={b.id}>
-            <button
-              className="thumb"
-              onClick={() => set(b.id)}
-              aria-label={"Open " + b.name}
-            >
-              <Preview c={b.configuration} />
-              <ArrowUpRight />
-            </button>
-            <div className="between">
-              <button onClick={() => set(b.id)}>
-                <h4>{b.name}</h4>
-              </button>
-              {likeButton(b)}
-            </div>
-            <div className="between">
-              <span>
-                {b.user.official ? "CLACK Official" : b.user.name} <em> / </em>{" "}
-                {b.configuration.size ?? "60%"} · {b.configuration.switch}
-              </span>
-              <Palette c={b.configuration} />
-            </div>
-          </article>
+          <Card key={b.id} b={b} open={() => set(b)}>
+            {likeButton(b)}
+          </Card>
         ))}
       </section>
-      {!visible.length && (
-        <p>{pending ? "Loading builds…" : "No builds match these filters."}</p>
+      {failed ? (
+        <div className="stack more">
+          <p role="alert">Unable to load builds.</p>
+          <button
+            className="btn small outline"
+            onClick={() => fetchPage(items.length ? (next ?? 0) : 0)}
+          >
+            Try again
+          </button>
+        </div>
+      ) : (
+        !visible.length && (
+          <p>
+            {pending ? "Loading builds…" : "No builds match these filters."}
+          </p>
+        )
+      )}
+      {!failed && !!visible.length && rest && (
+        <button
+          className="btn outline more"
+          disabled={pending}
+          onClick={() =>
+            cloud ? fetchPage(next!) : reveal((n) => n + pageSize)
+          }
+        >
+          {pending ? "Loading…" : "Load more"}
+        </button>
       )}
       {selected && (
-        <Modal title={selected.name} close={() => set("")} wide>
+        <Modal title={selected.name} close={close} wide>
           <div
             className="buildView"
             style={{ background: selected.configuration.bg }}
@@ -185,7 +276,7 @@ export default function Gallery() {
           <div className="between flex-wrap gap-3">
             <div>
               <h4>
-                {selected.user.official ? "CLACK Official" : selected.user.name}
+                <Author user={selected.user} />
               </h4>
               <small>
                 {selected.configuration.switch} /{" "}
@@ -206,6 +297,81 @@ export default function Gallery() {
               Customize this build <SlidersHorizontal size={17} />
             </button>
           </div>
+          {cloud && !selected.user.official && !selected.mine && (
+            <div className="reportBar">
+              {reporting ? (
+                <form
+                  className="flex flex-wrap gap-3 items-center"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    try {
+                      await api("builds/" + selected.id + "/report", "POST", {
+                        reason: new FormData(e.currentTarget).get("reason"),
+                      });
+                      report(false);
+                      toast("Report sent. Thank you");
+                    } catch (err) {
+                      toast((err as Error).message);
+                    }
+                  }}
+                >
+                  <select
+                    className="field"
+                    name="reason"
+                    aria-label="Reason for the report"
+                  >
+                    {reasons.map((r) => (
+                      <option key={r}>{r}</option>
+                    ))}
+                  </select>
+                  <button className="btn small black">Send report</button>
+                  <button
+                    type="button"
+                    className="textLink"
+                    onClick={() => report(false)}
+                  >
+                    Cancel
+                  </button>
+                </form>
+              ) : (
+                <button
+                  className="reportLink"
+                  onClick={() =>
+                    user ? report(true) : toast("Sign in to report a build")
+                  }
+                >
+                  <Flag size={15} /> Report this build
+                </button>
+              )}
+            </div>
+          )}
+          {user?.admin && !selected.user.official && (
+            <div className="reportBar between flex-wrap gap-3">
+              <p>
+                {selected.reports?.length
+                  ? "Reports: " + selected.reports.join(", ")
+                  : "No open reports"}
+              </p>
+              <div className="flex gap-3">
+                {(selected.hidden || !!selected.reports?.length) && (
+                  <button
+                    className="btn small outline"
+                    onClick={() => review(selected, false)}
+                  >
+                    {selected.hidden ? "Show again" : "Keep"}
+                  </button>
+                )}
+                {!selected.hidden && (
+                  <button
+                    className="btn small black"
+                    onClick={() => review(selected, true)}
+                  >
+                    Hide from Gallery
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </Modal>
       )}
     </main>

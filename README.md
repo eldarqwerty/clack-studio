@@ -18,7 +18,7 @@ npm run dev
 
 Open [127.0.0.1:3000](http://127.0.0.1:3000). For a production build, run `npm run build` and then `npm start`.
 
-Local setup creates a SQLite database and updates the 18 official designs. On Vercel without a database, builds, favorites and typing results stay in the browser. A dedicated PostgreSQL database enables accounts and publishing on Vercel. [Инструкция для Vercel](DEPLOY-RU.md).
+Local setup creates a SQLite database and updates the 30 official designs. On Vercel without a database, builds, favorites and typing results stay in the browser. A dedicated PostgreSQL database enables accounts and publishing on Vercel. [Инструкция для Vercel](DEPLOY-RU.md).
 
 ## Keyboard ASMR
 
@@ -54,7 +54,9 @@ Only summary statistics are stored. Typed strings and error maps stay in memory.
 
 ![Gallery of official designs](docs/gallery.png)
 
-Guests save designs and results in their current browser. Create an account in Profile for server-side storage, publishing and likes. Guest saves remain separate. To bring a guest build into an account, open it before signing in and save the active draft after signing in.
+Guests save designs and results in their current browser. Create an account in Profile for server-side storage, publishing and likes. After signing in, Profile offers to add the builds saved in this browser to the account.
+
+Publish in Studio shows the Gallery card, the build name and the author name before anything is sent. The Gallery loads twelve builds at a time. An account can publish 10 new builds a day and keep 50 public. Readers can report a build. Accounts listed in `ADMIN_EMAILS` review the reports and hide or restore builds.
 
 The server uses salted scrypt password hashes and expiring HTTP-only session cookies. Private builds are scoped to their owner. Public builds can be copied and modified independently. SVG gallery thumbnails use the same layout and color configuration as the interactive viewer.
 

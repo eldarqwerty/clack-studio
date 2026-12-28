@@ -3,6 +3,7 @@ import { metrics, physical, consistency, passage } from "../lib/typing";
 import {
   sizes,
   boardFor,
+  color,
   tones,
   switches,
   configSchema,
@@ -99,6 +100,7 @@ describe("typing metrics", () => {
 import { patterns, step, settings, defaultSession } from "../lib/session";
 import { readFileSync } from "node:fs";
 import { groupFor, recordings } from "../lib/recordings";
+import { official } from "../lib/official";
 import { materialTone } from "../lib/audio";
 import { engravingFor, hasIcon, winSquares } from "../lib/legends";
 describe("CLACK 2", () => {
@@ -233,6 +235,38 @@ describe("CLACK 2", () => {
       for (const plate of plates)
         for (const db of materialTone(finish, plate))
           expect(Math.abs(db)).toBeLessThanOrEqual(4.5);
+  });
+  it("ships twelve distinct official designs with readable legends", () => {
+    expect(official.length).toBe(12);
+    const names = [...official, ...presets].map((b) => b.name);
+    expect(new Set(names).size).toBe(names.length);
+    for (const key of ["main", "shell"] as const)
+      expect(new Set(official.map((b) => b.config[key])).size).toBe(12);
+    for (const key of ["finish", "plate", "quality", "size"] as const)
+      expect(new Set(official.map((b) => b.config[key])).size).toBe(
+        { finish: 6, plate: 5, quality: 3, size: 5 }[key],
+      );
+    const light = (hex: string) =>
+      [0.2126, 0.7152, 0.0722].reduce((sum, k, i) => {
+        const v = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255;
+        return (
+          sum + k * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+        );
+      }, 0);
+    for (const { name, config: c } of official) {
+      expect(configSchema.parse(JSON.parse(JSON.stringify(c)))).toEqual(c);
+      if (c.language === "Blank") continue;
+      for (const k of boardFor(c.size).keys) {
+        const [a, b] = [
+          light(color(c, k)),
+          light(c.inks[k.code] || c.legend),
+        ].sort((x, y) => y - x);
+        expect(
+          (a + 0.05) / (b + 0.05),
+          name + " " + k.code,
+        ).toBeGreaterThanOrEqual(3);
+      }
+    }
   });
   it("rejects remote URLs and invalid display settings", () => {
     expect(

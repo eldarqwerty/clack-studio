@@ -1435,21 +1435,71 @@ dialog.wide {
 .thumb:hover .preview {
   transform: perspective(700px) rotateX(12deg) rotateZ(-4deg) scale(1.06);
 }
-.gridBuilds h4,
+.card h4,
 .saved h4 {
   overflow-wrap: anywhere;
   text-align: left;
 }
-.gridBuilds .between:last-child {
+.card .between:last-child {
   font-size: 14px;
   color: var(--sub);
   gap: 12px;
   overflow-wrap: anywhere;
 }
-.gridBuilds .palette {
+.card .palette {
   width: 42px;
   height: 13px;
   flex-shrink: 0;
+}
+.stack label small {
+  display: block;
+  margin-top: 7px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--sub);
+}
+.author svg {
+  display: inline;
+  vertical-align: -2px;
+  color: var(--accent);
+}
+.more {
+  display: flex;
+  width: fit-content;
+  margin: 45px auto 0;
+}
+.reportBar {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.reportLink {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 43px;
+  font-size: 14px;
+  color: var(--sub);
+}
+.reportLink:hover {
+  color: var(--ink);
+}
+.publishBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-top: auto;
+  padding: 14px 7%;
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+}
+.publishBar .btn {
+  width: 100%;
+  gap: 11px;
+}
+.deviceNote {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 14px 18px;
 }
 .like {
   gap: 6px;

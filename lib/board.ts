@@ -549,8 +549,16 @@ export type Build = {
   user: { name: string; official: boolean };
   likes: number;
   liked: boolean;
+  hidden?: boolean;
+  mine?: boolean;
+  reports?: string[];
 };
-export type User = { id: string; name: string; email: string };
+export type User = {
+  id: string;
+  name: string;
+  email: string;
+  admin?: boolean;
+};
 export type Score = {
   wpm: number;
   rawWpm: number;
