@@ -105,7 +105,7 @@ export function audition(type: Switch) {
   const play = (release: boolean) => {
     const s = useStore.getState();
     if (!s.muted && s.c.switch === type)
-      strike(type, "KeyA", release, s.volume, s.c.tone);
+      strike(type, "KeyA", release, s.volume, s.c.tone, s.c);
   };
   const run = () => {
     play(false);
@@ -128,6 +128,14 @@ export function SoundNote() {
       ) : (
         "Synthesized preview inspired by the real switch."
       )}
+    </p>
+  );
+}
+export function MaterialNote() {
+  return (
+    <p className="simNote">
+      Case and plate change the tone slightly. This is a simulation, not a
+      recording of these materials.
     </p>
   );
 }

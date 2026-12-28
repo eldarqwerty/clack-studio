@@ -8,6 +8,10 @@ import {
   configSchema,
   initial,
   presets,
+  finishes,
+  finishInfo,
+  plates,
+  qualities,
 } from "../lib/board";
 describe("ANSI layout", () => {
   const keys = boardFor("60%").keys;
@@ -95,6 +99,7 @@ describe("typing metrics", () => {
 import { patterns, step, settings, defaultSession } from "../lib/session";
 import { readFileSync } from "node:fs";
 import { groupFor, recordings } from "../lib/recordings";
+import { materialTone } from "../lib/audio";
 import { engravingFor, hasIcon, winSquares } from "../lib/legends";
 describe("CLACK 2", () => {
   it("uses physical keys from each layout for all ASMR patterns", () => {
@@ -193,6 +198,41 @@ describe("CLACK 2", () => {
     expect(groupFor("Space")).toBe("space");
     expect(groupFor("NumpadEnter")).toBe("big");
     expect(groupFor("KeyQ")).toBe("key");
+  });
+  it("opens builds saved before plates and build quality existed", () => {
+    const old: Record<string, unknown> = { ...initial };
+    delete old.plate;
+    delete old.quality;
+    for (const finish of [
+      "Matte Plastic",
+      "Anodized Aluminum",
+      "Brushed Metal",
+    ])
+      expect(configSchema.parse({ ...old, finish })).toEqual({
+        ...initial,
+        finish,
+        plate: "Aluminum",
+        quality: "Premium",
+      });
+    for (const finish of finishes)
+      for (const plate of plates)
+        for (const quality of qualities)
+          expect(
+            configSchema.safeParse({ ...old, finish, plate, quality }).success,
+          ).toBe(true);
+    expect(configSchema.safeParse({ ...old, plate: "Gold" }).success).toBe(
+      false,
+    );
+    expect(new Set(finishes.map((f) => finishInfo[f][0])).size).toBe(
+      finishes.length,
+    );
+  });
+  it("keeps the simulated tone of case and plate subtle", () => {
+    expect(materialTone("Matte Plastic", "Aluminum")).toEqual([0, 0, 0]);
+    for (const finish of finishes)
+      for (const plate of plates)
+        for (const db of materialTone(finish, plate))
+          expect(Math.abs(db)).toBeLessThanOrEqual(4.5);
   });
   it("rejects remote URLs and invalid display settings", () => {
     expect(

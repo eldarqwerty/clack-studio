@@ -3,7 +3,7 @@ import { cloud } from "@/lib/cloud";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Heart, Search, ArrowUpRight, SlidersHorizontal } from "lucide-react";
-import { Build, switches, presets } from "@/lib/board";
+import { Build, finishInfo, switches, presets } from "@/lib/board";
 import { useStore, api } from "@/lib/store";
 import { Palette } from "@/components/Common";
 import Board, { Preview } from "@/components/Board";
@@ -189,7 +189,7 @@ export default function Gallery() {
               </h4>
               <small>
                 {selected.configuration.switch} /{" "}
-                {selected.configuration.finish}
+                {finishInfo[selected.configuration.finish][0]}
               </small>
             </div>
             {likeButton(selected)}

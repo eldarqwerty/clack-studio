@@ -1,6 +1,7 @@
-import type { Switch, Tone } from "./board";
+import type { Finish, Plate, Switch, Tone } from "./board";
 import { takeFor } from "./recordings";
 let ctx: AudioContext | undefined, out: GainNode, analyser: AnalyserNode;
+let board: GainNode, chassis: BiquadFilterNode[];
 let noise: AudioBuffer;
 export function level(n: number) {
   if (ctx) out.gain.setTargetAtTime(n, ctx.currentTime, 0.012);
@@ -24,6 +25,25 @@ export function audioBus() {
     limiter.ratio.value = 8;
     limiter.attack.value = 0.002;
     limiter.release.value = 0.07;
+    // Key sounds pass through the case and plate. Ambience goes straight out.
+    board = ctx.createGain();
+    chassis = (
+      [
+        ["lowshelf", 190],
+        ["peaking", 900],
+        ["highshelf", 3200],
+      ] as const
+    ).map(([type, hz]) => {
+      const f = ctx!.createBiquadFilter();
+      f.type = type;
+      f.frequency.value = hz;
+      return f;
+    });
+    board
+      .connect(chassis[0])
+      .connect(chassis[1])
+      .connect(chassis[2])
+      .connect(out);
     out.connect(analyser).connect(limiter).connect(ctx.destination);
     noise = ctx.createBuffer(
       1,
@@ -48,6 +68,7 @@ export function strike(
   release: boolean,
   volume: number,
   tone: Tone = "Stock",
+  build: { finish: Finish; plate: Plate } = neutral,
 ) {
   if (!volume) return;
   const bus = audioBus();
@@ -57,6 +78,9 @@ export function strike(
   if (!trim) return;
   out.gain.setTargetAtTime(volume, a.currentTime, 0.003);
   const [pitch, edge, attack, resonance, loudness] = profiles[tone];
+  materialTone(build.finish, build.plate).forEach((db, i) => {
+    chassis[i].gain.value = db;
+  });
   const take = takeFor(type, code, release);
   if (take) {
     const source = a.createBufferSource(),
@@ -70,7 +94,7 @@ export function strike(
     shelf.frequency.value = 1800;
     shelf.gain.value = 20 * Math.log10(edge * attack);
     v.gain.value = trim * loudness * (0.94 + Math.random() * 0.12);
-    source.connect(shelf).connect(v).connect(out);
+    source.connect(shelf).connect(v).connect(board);
     source.start(0, take.offset, take.duration);
     return;
   }
@@ -102,7 +126,7 @@ export function strike(
       t + (tonal ? 0.0014 : 0.00065),
     );
     v.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    v.connect(out);
+    v.connect(board);
     if (tonal) {
       const osc = a.createOscillator();
       osc.frequency.setValueAtTime(hz * f, t);
@@ -153,6 +177,27 @@ export function strike(
     impulse(590 * pitch, 0.54, 0.058 * duration, delay + 0.003);
     impulse(415 * pitch, 0.084, 0.056 * duration, delay + 0.003, true);
   }
+}
+// A light simulation of how the case and plate color a key press, not a
+// measurement. Gains in dB: low shelf, middle, high shelf.
+const caseTone: Record<Finish, number[]> = {
+  "Matte Plastic": [0, 0, 0],
+  Polycarbonate: [1, 0.4, -1.8],
+  "Anodized Aluminum": [-0.6, 0.6, 1.6],
+  "Brushed Metal": [-0.6, 0.8, 1.9],
+  Acrylic: [0.2, 1, 0.9],
+  Wood: [1.7, 0, -1.4],
+};
+const plateTone: Record<Plate, number[]> = {
+  Aluminum: [0, 0, 0],
+  Brass: [-0.4, 1, 1.4],
+  FR4: [0.5, 0, -0.9],
+  Polycarbonate: [1.3, -0.4, -1.9],
+  POM: [1.8, -0.8, -2.5],
+};
+const neutral = { finish: "Matte Plastic", plate: "Aluminum" } as const;
+export function materialTone(finish: Finish, plate: Plate) {
+  return caseTone[finish].map((db, i) => db + plateTone[plate][i]);
 }
 // Original Web Audio approximations. Resonance, impact, tactile, click, decay, level.
 const voices: Record<Switch, number[]> = {

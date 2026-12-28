@@ -49,7 +49,7 @@ export function TonePicker() {
               releaseFocus(e);
               if (tone !== c.tone) change({ tone });
               if (!muted && volume)
-                strike(c.switch, "KeyA", false, volume, tone);
+                strike(c.switch, "KeyA", false, volume, tone, c);
             }}
           >
             {tone}

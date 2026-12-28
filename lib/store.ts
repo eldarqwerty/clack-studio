@@ -83,7 +83,7 @@ export function keyDown(code: string) {
   pressed.add(code);
   pressTime.set(code, performance.now());
   const { muted, volume, c } = useStore.getState();
-  if (!muted) strike(c.switch, code, false, volume, c.tone);
+  if (!muted) strike(c.switch, code, false, volume, c.tone, c);
   window.dispatchEvent(new Event("clack"));
 }
 export function keyUp(code: string) {
@@ -100,7 +100,7 @@ export function keyUp(code: string) {
   if (delay > 0) setTimeout(lift, delay);
   else lift();
   const { muted, volume, c } = useStore.getState();
-  if (!muted) strike(c.switch, code, true, volume, c.tone);
+  if (!muted) strike(c.switch, code, true, volume, c.tone, c);
   window.dispatchEvent(new Event("clack"));
 }
 export async function api<T>(

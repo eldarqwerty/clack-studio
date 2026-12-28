@@ -26,13 +26,24 @@ import {
 import Advanced from "@/components/Advanced";
 import Board, { View } from "@/components/Board";
 import { LayoutPicker, TonePicker } from "@/components/Controls";
-import { Layers, SoundNote, Switches, Volume } from "@/components/Common";
+import {
+  Layers,
+  MaterialNote,
+  SoundNote,
+  Switches,
+  Volume,
+} from "@/components/Common";
 import { Modal } from "@/components/Modal";
 import {
   cases,
   color,
   Config,
   finishes,
+  finishInfo,
+  plates,
+  plateInfo,
+  qualities,
+  qualityInfo,
   groups,
   initial,
   Key,
@@ -42,6 +53,14 @@ import {
 import { editable, useStore } from "@/lib/store";
 import { saveBuild, share, readShare } from "@/lib/library";
 
+const caseOrder = [
+  "Matte Plastic",
+  "Polycarbonate",
+  "Anodized Aluminum",
+  "Brushed Metal",
+  "Acrylic",
+  "Wood",
+] as const;
 const tabs = ["Case", "Keycaps", "Switches", "Lighting", "Details"];
 const names = ["Main keys", "Modifiers", "Accents", "Space", "Enter", "Escape"];
 function Color({
@@ -432,20 +451,42 @@ export default function Studio() {
           >
             {tab === 0 && (
               <>
-                <h4>Material</h4>
+                <h4>Case material</h4>
                 <div className="choices">
-                  {finishes.map((f, i) => (
+                  {caseOrder.map((f) => (
                     <button
                       key={f}
                       aria-pressed={f === c.finish}
                       onClick={() => change({ finish: f })}
                     >
-                      <i className={"finish f" + i} />
-                      {f}
+                      <i className={"finish f" + finishes.indexOf(f)} />
+                      <span>
+                        {finishInfo[f][0]}
+                        <small>{finishInfo[f][1]}</small>
+                      </span>
                       {c.finish === f && <Check size={16} />}
                     </button>
                   ))}
                 </div>
+                <h4 id="quality">Build quality</h4>
+                <div
+                  className="segments"
+                  role="group"
+                  aria-labelledby="quality"
+                >
+                  {qualities.map((q) => (
+                    <button
+                      key={q}
+                      aria-pressed={q === c.quality}
+                      onClick={() => {
+                        if (q !== c.quality) change({ quality: q });
+                      }}
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
+                <p>{qualityInfo[c.quality]}</p>
                 <h4>Case color</h4>
                 <div className="swatches">
                   {Object.entries(cases).map(([name, hex]) => (
@@ -460,6 +501,31 @@ export default function Studio() {
                   ))}
                 </div>
                 {colorControl("Custom color", "shell")}
+                <h4>Plate</h4>
+                <div className="choices">
+                  {plates.map((p) => (
+                    <button
+                      key={p}
+                      aria-pressed={p === c.plate}
+                      onClick={() => change({ plate: p })}
+                    >
+                      <i
+                        className="finish"
+                        style={{ background: plateInfo[p][0] }}
+                      />
+                      <span>
+                        {p}
+                        <small>{plateInfo[p][1]}</small>
+                      </span>
+                      {c.plate === p && <Check size={16} />}
+                    </button>
+                  ))}
+                </div>
+                <p>
+                  The plate sits under the keycaps. Take the keyboard apart to
+                  see it.
+                </p>
+                <MaterialNote />
               </>
             )}
             {tab === 1 && (
@@ -521,6 +587,7 @@ export default function Studio() {
                 <h4>Mechanical switches</h4>
                 <Switches compact />
                 <SoundNote />
+                <MaterialNote />
               </>
             )}
             {tab === 3 && (

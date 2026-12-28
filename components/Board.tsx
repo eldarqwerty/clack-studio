@@ -3,7 +3,7 @@ import { engravingFor, hasIcon, winSquares } from "@/lib/legends";
 import type { Session } from "@/lib/session";
 import { memo, Component, ReactNode, useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
-import { Config, Key, boardFor, color } from "@/lib/board";
+import { Config, Key, boardFor, caseColor, color } from "@/lib/board";
 import { keyDown, keyUp, pressed } from "@/lib/store";
 export type View =
   "Studio" | "Top" | "Side" | "Isometric" | "Zoom in" | "Zoom out";
@@ -51,7 +51,7 @@ export function Preview({
         width={w + 0.6}
         height={d + 0.62}
         rx=".19"
-        fill={c.shell}
+        fill={caseColor(c)}
       />
       <rect
         x={-w / 2 - 0.3}
@@ -67,7 +67,7 @@ export function Preview({
         width={w + 0.6}
         height={d + 0.6}
         rx=".2"
-        fill={c.shell}
+        fill={caseColor(c)}
       />
       <rect
         x={-w / 2 - 0.05}

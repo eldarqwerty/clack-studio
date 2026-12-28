@@ -29,6 +29,9 @@ export function winSquares(x: number, y: number, size: number) {
     side,
   }));
 }
+// The longest layout has 104 keys, so the last row of the 11 by 11 atlas is
+// free. The spacebar uses it to print at the same sharpness as other keys.
+export const spaceTiles = 6;
 function font(f: Config["font"], size: number) {
   const [weight, family] = {
     Classic: ["600", "Arial"],
@@ -111,25 +114,26 @@ export function printing(
     else front.drawImage(original, 0, 0);
     logo.needsUpdate = true;
     keys.forEach((k, i) => {
-      const x = (i % 11) * size,
-        y = Math.floor(i / 11) * size,
+      const space = k.code === "Space",
+        x = space ? 0 : (i % 11) * size,
+        y = space ? 10 * size : Math.floor(i / 11) * size,
+        wide = space ? spaceTiles * size : size,
         aspect = (k.w - 0.27) / 0.73 / k.h;
       if (c.art[k.code]) {
-        draw(atlas, c.art[k.code], x, y, size, size, aspect);
+        draw(atlas, c.art[k.code], x, y, wide, size, aspect);
         return;
       }
       const label = engravingFor(k, c);
       if (!label) return;
-      const space = k.code === "Space",
-        double = !space && label.includes(" ") && label !== "Caps Lock";
+      const double = !space && label.includes(" ") && label !== "Caps Lock";
       ctx.save();
       ctx.translate(x, y);
       ctx.beginPath();
-      ctx.rect(4, 4, size - 8, size - 8);
+      ctx.rect(4, 4, wide - 8, size - 8);
       ctx.clip();
       const w = 256 * aspect * k.h,
         h = 256 * k.h;
-      ctx.scale(size / w, size / h);
+      ctx.scale(wide / w, size / h);
       ctx.fillStyle = "#fff";
       ctx.textBaseline = "middle";
       const pos = space

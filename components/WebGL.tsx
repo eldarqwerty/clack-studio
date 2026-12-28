@@ -460,31 +460,51 @@ export default function WebGL(props: Props) {
         toneMapping: T.NoToneMapping,
       }}
     >
-      <hemisphereLight args={["#fffefa", "#a9a49f", 1.56]} />
+      <hemisphereLight args={["#fffefa", "#aea59a", 1.2]} />
       <directionalLight
-        position={[-6, 9, 2]}
-        intensity={1.81 * (props.lux ?? 1)}
-        color={lighting?.[2] ?? "#fffefa"}
+        position={[-6, 9, 4.5]}
+        intensity={1.68 * (props.lux ?? 1)}
+        color={lighting?.[2] ?? "#fff9ee"}
       />
       <directionalLight
         position={[6, 4, -4]}
-        intensity={lighting ? 1.65 : 0.45}
-        color={lighting?.[3] ?? "#f8f8ff"}
+        intensity={lighting ? 1.65 : 0.5}
+        color={lighting?.[3] ?? "#f4f6ff"}
       />
-      <Environment resolution={64} environmentIntensity={0.4} frames={1}>
+      {/* Drawn once into the reflection map, so extra panels cost nothing per
+          frame: a softbox above, a low panel in front, two narrow strips. */}
+      <Environment resolution={128} environmentIntensity={0.42} frames={1}>
         <Lightformer
-          intensity={2.3}
+          intensity={2}
           position={[-3, 6, 0]}
           rotation-x={Math.PI / 2}
           scale={[9, 6, 1]}
         />
-        <Lightformer intensity={2} position={[3, 1, -6]} scale={[7, 4, 1]} />
+        <Lightformer intensity={1.8} position={[3, 1, -6]} scale={[7, 4, 1]} />
+        <Lightformer
+          intensity={1.7}
+          position={[0, 0.6, 8]}
+          scale={[12, 4, 1]}
+        />
+        <Lightformer
+          intensity={7}
+          position={[0, 5, 5]}
+          rotation-x={Math.PI / 4}
+          scale={[11, 0.45, 1]}
+        />
+        <Lightformer
+          intensity={5}
+          position={[-7, 3, 1]}
+          rotation-y={Math.PI / 2}
+          scale={[7, 0.5, 1]}
+        />
       </Environment>
       <Scene
         key={[
           props.c.size,
           props.c.profile,
           props.c.cap,
+          props.c.quality,
           props.c.lcd,
           props.c.knob,
         ].join()}
