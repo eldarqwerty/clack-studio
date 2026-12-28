@@ -1,5 +1,7 @@
-import type { Switch, Tone } from "./board";
+import type { Finish, Plate, Switch, Tone } from "./board";
+import { takeFor } from "./recordings";
 let ctx: AudioContext | undefined, out: GainNode, analyser: AnalyserNode;
+let board: GainNode, chassis: BiquadFilterNode[];
 let noise: AudioBuffer;
 export function level(n: number) {
   if (ctx) out.gain.setTargetAtTime(n, ctx.currentTime, 0.012);
@@ -23,6 +25,25 @@ export function audioBus() {
     limiter.ratio.value = 8;
     limiter.attack.value = 0.002;
     limiter.release.value = 0.07;
+    // Key sounds pass through the case and plate. Ambience goes straight out.
+    board = ctx.createGain();
+    chassis = (
+      [
+        ["lowshelf", 190],
+        ["peaking", 900],
+        ["highshelf", 3200],
+      ] as const
+    ).map(([type, hz]) => {
+      const f = ctx!.createBiquadFilter();
+      f.type = type;
+      f.frequency.value = hz;
+      return f;
+    });
+    board
+      .connect(chassis[0])
+      .connect(chassis[1])
+      .connect(chassis[2])
+      .connect(out);
     out.connect(analyser).connect(limiter).connect(ctx.destination);
     noise = ctx.createBuffer(
       1,
@@ -47,6 +68,7 @@ export function strike(
   release: boolean,
   volume: number,
   tone: Tone = "Stock",
+  build: { finish: Finish; plate: Plate } = neutral,
 ) {
   if (!volume) return;
   const bus = audioBus();
@@ -55,8 +77,28 @@ export function strike(
   const trim = mix.keyboard * (code === "Space" ? mix.space : 1);
   if (!trim) return;
   out.gain.setTargetAtTime(volume, a.currentTime, 0.003);
-  const [body, contact, bump, click, tail, gain] = voices[type];
   const [pitch, edge, attack, resonance, loudness] = profiles[tone];
+  materialTone(build.finish, build.plate).forEach((db, i) => {
+    chassis[i].gain.value = db;
+  });
+  const take = takeFor(type, code, release);
+  if (take) {
+    const source = a.createBufferSource(),
+      shelf = a.createBiquadFilter(),
+      v = a.createGain();
+    source.buffer = take.buffer;
+    // Tones tune the recording gently. Stock plays it as recorded.
+    source.playbackRate.value =
+      (1 + (pitch - 1) * 0.4) * (0.985 + Math.random() * 0.03);
+    shelf.type = "highshelf";
+    shelf.frequency.value = 1800;
+    shelf.gain.value = 20 * Math.log10(edge * attack);
+    v.gain.value = trim * loudness * (0.94 + Math.random() * 0.12);
+    source.connect(shelf).connect(v).connect(board);
+    source.start(0, take.offset, take.duration);
+    return;
+  }
+  const [body, contact, bump, click, tail, gain] = voices[type];
   const time = a.currentTime,
     big = /Space|Shift|Enter|Backspace/.test(code);
   const f =
@@ -84,7 +126,7 @@ export function strike(
       t + (tonal ? 0.0014 : 0.00065),
     );
     v.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    v.connect(out);
+    v.connect(board);
     if (tonal) {
       const osc = a.createOscillator();
       osc.frequency.setValueAtTime(hz * f, t);
@@ -136,6 +178,27 @@ export function strike(
     impulse(415 * pitch, 0.084, 0.056 * duration, delay + 0.003, true);
   }
 }
+// A light simulation of how the case and plate color a key press, not a
+// measurement. Gains in dB: low shelf, middle, high shelf.
+const caseTone: Record<Finish, number[]> = {
+  "Matte Plastic": [0, 0, 0],
+  Polycarbonate: [1, 0.4, -1.8],
+  "Anodized Aluminum": [-0.6, 0.6, 1.6],
+  "Brushed Metal": [-0.6, 0.8, 1.9],
+  Acrylic: [0.2, 1, 0.9],
+  Wood: [1.7, 0, -1.4],
+};
+const plateTone: Record<Plate, number[]> = {
+  Aluminum: [0, 0, 0],
+  Brass: [-0.4, 1, 1.4],
+  FR4: [0.5, 0, -0.9],
+  Polycarbonate: [1.3, -0.4, -1.9],
+  POM: [1.8, -0.8, -2.5],
+};
+const neutral = { finish: "Matte Plastic", plate: "Aluminum" } as const;
+export function materialTone(finish: Finish, plate: Plate) {
+  return caseTone[finish].map((db, i) => db + plateTone[plate][i]);
+}
 // Original Web Audio approximations. Resonance, impact, tactile, click, decay, level.
 const voices: Record<Switch, number[]> = {
   Linear: [278, 1530, 0, 0, 1, 1],
@@ -147,6 +210,9 @@ const voices: Record<Switch, number[]> = {
   "Milky Yellow": [310, 1160, 0, 0, 0.94, 0.93],
   "Silent Red": [214, 760, 0, 0, 0.55, 0.43],
   "North Pole": [396, 1770, 0, 0, 0.83, 0.93],
+  // Stand-ins while a recording loads or when it is unavailable.
+  "Topre Purple Hybrid": [205, 820, 0.3, 0, 0.9, 0.9],
+  "EG Oreo": [225, 880, 0.45, 0, 0.85, 0.9],
 };
 // Tuning can be applied independently to every switch.
 const profiles: Record<Tone, number[]> = {

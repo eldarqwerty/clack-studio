@@ -16,8 +16,12 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   webServer: {
-    command: "npm run setup && npm start -- -p 3051",
-    env: { DATABASE_URL: "file:./playwright.db" },
+    command:
+      "npm run setup && node --import tsx tests/moderator.ts && npm start -- -p 3051",
+    env: {
+      DATABASE_URL: "file:./playwright.db",
+      ADMIN_EMAILS: "moderator@example.org, reserved@example.org",
+    },
     url: "http://127.0.0.1:3051",
     timeout: 120000,
   },

@@ -2,9 +2,11 @@
 :root {
   --paper: #f2f1ed;
   --ink: #181818;
-  --sub: #716f69;
+  --sub: #64625c;
   --line: #d5d4cf;
   --accent: #ff501a;
+  /* The accent for small text: dark enough to read on paper. */
+  --accent-text: #c23a08;
   --surface: #e8e7e2;
   --margin: 5%;
   --bar: clamp(76px, 9.6svh, 102px);
@@ -228,7 +230,9 @@ header .btn {
 .heroBoard canvas {
   touch-action: pan-y !important;
 }
-.intro { margin-top:calc(-1 * var(--height)) }
+.intro {
+  margin-top: calc(-1 * var(--height));
+}
 .intro,
 .story {
   position: relative;
@@ -267,7 +271,7 @@ small,
 }
 em {
   font-style: normal;
-  color: #9a9993;
+  color: var(--sub);
 }
 h1 {
   margin: clamp(20px, 3.3vh, 44px) 0 0 -0.052em;
@@ -420,7 +424,7 @@ h2,
   gap: 14px;
 }
 .layers small {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .layers span:after {
   content: "";
@@ -479,6 +483,18 @@ h2,
 }
 .switchLabel small {
   opacity: 0.7;
+}
+.switchLabel em {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  color: inherit;
+  font-style: normal;
+}
+.simNote a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .play {
   display: grid;
@@ -662,7 +678,7 @@ h2,
     transform: none;
   }
   .tag {
-    font-size: 11px;
+    font-size: 12px;
     gap: 9px;
   }
   .tag i {
@@ -716,6 +732,22 @@ h2,
   }
   .story > div {
     max-width: none;
+  }
+  /* The board stays pinned while the text scrolls: keep the text in front, on
+     paper, so the keys never cover a heading. */
+  .home .story h2,
+  .home .story p,
+  .home .story .layers {
+    z-index: 3;
+    left: 0;
+    width: 100vw;
+    max-width: none;
+    padding: 12px 5.5vw;
+    background: var(--paper);
+  }
+  .home .story h2 {
+    position: relative;
+    margin: 0 -5.5vw;
   }
   .story h2,
   .colorStory h2 {
@@ -839,6 +871,9 @@ h4 {
 }
 .toolrow {
   top: 3%;
+}
+.toolrow .toolbar {
+  margin-left: auto;
 }
 .cameras {
   bottom: 4%;
@@ -984,7 +1019,7 @@ select.field {
 }
 .tabs small {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
 }
 .tabs button[aria-pressed="true"] {
   color: var(--ink);
@@ -1036,6 +1071,17 @@ select.field {
 .choices button svg {
   margin-left: auto;
 }
+.choices button span {
+  text-align: left;
+  line-height: 1.3;
+}
+.choices button small {
+  display: block;
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0;
+  color: var(--sub);
+}
 .finish {
   width: 34px;
   height: 34px;
@@ -1050,6 +1096,30 @@ select.field {
   background:
     repeating-linear-gradient(0deg, transparent 0 1px, #1111 1px 2px),
     linear-gradient(130deg, #999, #eee, #aaa);
+}
+.f3 {
+  background: #d9e2e3;
+}
+.f4 {
+  background: #f4fbfd;
+  box-shadow: inset 0 0 0 3px #a9cdd8;
+}
+.f5 {
+  background: repeating-linear-gradient(
+    172deg,
+    #a87446 0 4px,
+    #96623a 4px 6px,
+    #b48152 6px 11px
+  );
+}
+.settings .segments {
+  grid-auto-flow: column;
+  grid-template-columns: none;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.settings .tonePicker .segments {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .swatches {
   display: grid;
@@ -1087,7 +1157,7 @@ select.field {
   color: var(--sub);
 }
 .colorField small {
-  font-size: 11px;
+  font-size: 12px;
 }
 input[type="color"] {
   appearance: none;
@@ -1173,8 +1243,7 @@ dialog {
   max-height: 92svh;
 }
 dialog::backdrop {
-  background: #14141468;
-  backdrop-filter: blur(4px);
+  background: #141414a6;
 }
 dialog.wide {
   width: min(1000px, 94vw);
@@ -1198,6 +1267,9 @@ dialog.wide {
   }
   .toolrow {
     justify-content: center;
+  }
+  .toolrow .toolbar {
+    margin-inline: auto;
   }
   .toolbar .icon {
     width: 31px;
@@ -1229,7 +1301,7 @@ dialog.wide {
     font-size: 13px;
   }
   .tabs small {
-    font-size: 10px;
+    font-size: 12px;
   }
   .cameras {
     gap: 6px;
@@ -1274,7 +1346,7 @@ dialog.wide {
     min-height: 25px;
     justify-content: center;
     border: 0;
-    font-size: 11px;
+    font-size: 12px;
   }
   .stage:has(.splitInfo) .board {
     top: 19%;
@@ -1378,6 +1450,10 @@ dialog.wide {
   top: 18px;
   width: 19px;
 }
+.preview text {
+  /* The page's tracking is in pixels, far too tight for these units. */
+  letter-spacing: 0;
+}
 .thumb .preview {
   width: 83%;
   transform: perspective(700px) rotateX(24deg) rotateZ(-10deg);
@@ -1386,21 +1462,71 @@ dialog.wide {
 .thumb:hover .preview {
   transform: perspective(700px) rotateX(12deg) rotateZ(-4deg) scale(1.06);
 }
-.gridBuilds h4,
+.card h4,
 .saved h4 {
   overflow-wrap: anywhere;
   text-align: left;
 }
-.gridBuilds .between:last-child {
+.card .between:last-child {
   font-size: 14px;
   color: var(--sub);
   gap: 12px;
   overflow-wrap: anywhere;
 }
-.gridBuilds .palette {
+.card .palette {
   width: 42px;
   height: 13px;
   flex-shrink: 0;
+}
+.stack label small {
+  display: block;
+  margin-top: 7px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--sub);
+}
+.author svg {
+  display: inline;
+  vertical-align: -2px;
+  color: var(--accent);
+}
+.more {
+  display: flex;
+  width: fit-content;
+  margin: 45px auto 0;
+}
+.reportBar {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.reportLink {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 43px;
+  font-size: 14px;
+  color: var(--sub);
+}
+.reportLink:hover {
+  color: var(--ink);
+}
+.publishBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-top: auto;
+  padding: 14px 7%;
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+}
+.publishBar .btn {
+  width: 100%;
+  gap: 11px;
+}
+.deviceNote {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 14px 18px;
 }
 .like {
   gap: 6px;
@@ -1522,7 +1648,7 @@ dialog.wide {
   font-size: 15px;
 }
 .readout small:first-child {
-  color: #dc410d;
+  color: var(--accent-text);
   font-size: 18px;
 }
 .readout small:last-child {
@@ -1546,7 +1672,7 @@ dialog.wide {
   font: 500 clamp(22px, 2vw, 34px)/1.65 var(--mono);
   height: 4.95em;
   overflow: hidden;
-  color: #979690;
+  color: #6f6d67;
   letter-spacing: -0.025em;
   user-select: none;
 }
@@ -1589,7 +1715,7 @@ dialog.wide {
 }
 .testBoard {
   width: min(100%, 950px);
-  height: 48svh;
+  height: 46svh;
   margin: auto;
 }
 .results {
@@ -1734,7 +1860,7 @@ dialog.wide {
     font-size: 12px;
   }
   .history small {
-    font-size: 10px;
+    font-size: 12px;
   }
 }
 @media (max-width: 600px) {
@@ -1835,7 +1961,7 @@ dialog.wide {
     gap: 6px;
   }
   footer small {
-    font-size: 10px;
+    font-size: 12px;
   }
 }
 :root[data-theme="dark"] {
@@ -1843,6 +1969,7 @@ dialog.wide {
   --paper: #1a1a19;
   --ink: #f2f1ed;
   --sub: #a7a69e;
+  --accent-text: #ff784f;
   --line: #464644;
   --surface: #333332;
 }
@@ -1851,7 +1978,7 @@ dialog.wide {
   background: #2b2b29;
 }
 [data-theme="dark"] .words {
-  color: #84847e;
+  color: #9b9a93;
 }
 [data-theme="dark"] .correct {
   color: #fff;
@@ -1903,7 +2030,7 @@ dialog.wide {
 }
 .sizePicker small,
 .tonePicker small {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--sub);
   letter-spacing: -0.03em;
 }
@@ -1972,7 +2099,7 @@ dialog.wide {
   font-size: 16px;
 }
 .compact .switchLabel small {
-  font-size: 11px;
+  font-size: 12px;
 }
 .compact .part {
   width: 44px;
@@ -2007,7 +2134,7 @@ dialog.wide {
     height: 47svh;
   }
   .osc small {
-    font-size: 10px;
+    font-size: 12px;
   }
 }
 

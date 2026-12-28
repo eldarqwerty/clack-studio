@@ -18,6 +18,20 @@ export function engravingFor(k: Key, c: Config) {
       ? rus
       : k.label.split(" ").at(-1) + " " + rus;
 }
+// The Win key prints four squares instead of its text label.
+export const hasIcon = (k: Key) => k.label === "Win";
+export function winSquares(x: number, y: number, size: number) {
+  const side = size * 0.45,
+    step = size - side;
+  return [0, 1, 2, 3].map((i) => ({
+    x: x + (i % 2) * step,
+    y: y + Math.floor(i / 2) * step,
+    side,
+  }));
+}
+// The longest layout has 104 keys, so the last row of the 11 by 11 atlas is
+// free. The spacebar uses it to print at the same sharpness as other keys.
+export const spaceTiles = 6;
 function font(f: Config["font"], size: number) {
   const [weight, family] = {
     Classic: ["600", "Arial"],
@@ -100,25 +114,26 @@ export function printing(
     else front.drawImage(original, 0, 0);
     logo.needsUpdate = true;
     keys.forEach((k, i) => {
-      const x = (i % 11) * size,
-        y = Math.floor(i / 11) * size,
+      const space = k.code === "Space",
+        x = space ? 0 : (i % 11) * size,
+        y = space ? 10 * size : Math.floor(i / 11) * size,
+        wide = space ? spaceTiles * size : size,
         aspect = (k.w - 0.27) / 0.73 / k.h;
       if (c.art[k.code]) {
-        draw(atlas, c.art[k.code], x, y, size, size, aspect);
+        draw(atlas, c.art[k.code], x, y, wide, size, aspect);
         return;
       }
       const label = engravingFor(k, c);
       if (!label) return;
-      const space = k.code === "Space",
-        double = !space && label.includes(" ") && label !== "Caps Lock";
+      const double = !space && label.includes(" ") && label !== "Caps Lock";
       ctx.save();
       ctx.translate(x, y);
       ctx.beginPath();
-      ctx.rect(4, 4, size - 8, size - 8);
+      ctx.rect(4, 4, wide - 8, size - 8);
       ctx.clip();
       const w = 256 * aspect * k.h,
         h = 256 * k.h;
-      ctx.scale(size / w, size / h);
+      ctx.scale(wide / w, size / h);
       ctx.fillStyle = "#fff";
       ctx.textBaseline = "middle";
       const pos = space
@@ -130,7 +145,15 @@ export function printing(
         space ? c.spaceFont : c.font,
         (space ? 56 : double ? 65 : label.length === 1 ? 90 : 57) * c.fontSize,
       );
-      if (double) {
+      if (hasIcon(k)) {
+        const icon = 58 * c.fontSize;
+        for (const s of winSquares(
+          left - (icon * pos) / 2,
+          [83, h / 2, h - 83][pos] - icon / 2,
+          icon,
+        ))
+          ctx.fillRect(s.x, s.y, s.side, s.side);
+      } else if (double) {
         const [a, b] = label.split(" ");
         ctx.fillText(a, left, h * 0.3, w - 54);
         ctx.fillText(b, left, h * 0.7, w - 54);

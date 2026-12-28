@@ -6,7 +6,7 @@ import { TonePicker, TypingSample } from "@/components/Controls";
 import { switches, Switch } from "@/lib/board";
 import { audition } from "@/components/Common";
 import { scope } from "@/lib/audio";
-import { Volume, Switches } from "@/components/Common";
+import { Volume, SoundNote, Switches } from "@/components/Common";
 import { useStore } from "@/lib/store";
 import Board from "@/components/Board";
 function Wave() {
@@ -59,9 +59,6 @@ export default function Sound() {
   return (
     <main className="lab">
       <div className="instrument">
-        <div className="tag">
-          <i /> CLACK / AUDIO
-        </div>
         <h2>
           Sound Lab<span>.</span>
         </h2>
@@ -83,9 +80,7 @@ export default function Sound() {
           </select>
         </div>
         <Switches compact />
-        <p className="simNote">
-          Synthesized previews inspired by real switches.
-        </p>
+        <SoundNote />
         <Volume />
       </div>
       <div className="soundBoard">

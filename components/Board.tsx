@@ -1,9 +1,9 @@
 "use client";
-import { engravingFor } from "@/lib/legends";
+import { engravingFor, hasIcon, winSquares } from "@/lib/legends";
 import type { Session } from "@/lib/session";
 import { memo, Component, ReactNode, useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
-import { Config, Key, boardFor, color } from "@/lib/board";
+import { Config, Key, boardFor, caseColor, color } from "@/lib/board";
 import { keyDown, keyUp, pressed } from "@/lib/store";
 export type View =
   "Studio" | "Top" | "Side" | "Isometric" | "Zoom in" | "Zoom out";
@@ -23,6 +23,24 @@ export type Props = {
   scroll?: { current: number };
   onFail?: () => void;
 };
+// Two-character legends sit one above the other, as on the 3D keycaps.
+function Legend({ c, k }: { c: Config; k: Key }) {
+  const text = engravingFor(k, c);
+  const pair = /^\S \S$/.test(text);
+  return (
+    <text
+      fontSize={text.length === 1 ? 0.32 : pair ? 0.24 : 0.19}
+      fontWeight="600"
+      fill={c.inks?.[k.code] || c.legend}
+    >
+      {(pair ? text.split(" ") : [text]).map((line, i) => (
+        <tspan key={i} x=".18" y={(text.length === 1 ? 0.4 : 0.32) + i * 0.29}>
+          {line}
+        </tspan>
+      ))}
+    </text>
+  );
+}
 export function Preview({
   c,
   interactive = false,
@@ -51,7 +69,7 @@ export function Preview({
         width={w + 0.6}
         height={d + 0.62}
         rx=".19"
-        fill={c.shell}
+        fill={caseColor(c)}
       />
       <rect
         x={-w / 2 - 0.3}
@@ -67,15 +85,23 @@ export function Preview({
         width={w + 0.6}
         height={d + 0.6}
         rx=".2"
-        fill={c.shell}
+        fill={caseColor(c)}
       />
       <rect
         x={-w / 2 - 0.05}
         y={-d / 2 - 0.05}
         width={w + 0.1}
         height={d + 0.1}
-        fill="#262525"
+        fill={caseColor(c)}
         rx=".1"
+      />
+      <rect
+        x={-w / 2 - 0.05}
+        y={-d / 2 - 0.05}
+        width={w + 0.1}
+        height={d + 0.1}
+        rx=".1"
+        opacity=".2"
       />
       {keys.map((k) => (
         <g
@@ -115,16 +141,19 @@ export function Preview({
               width={k.w - 0.24}
               height={k.h - 0.32}
             />
+          ) : hasIcon(k) && engravingFor(k, c) ? (
+            winSquares(0.18, 0.2, 0.17).map((s) => (
+              <rect
+                key={s.x + "," + s.y}
+                x={s.x}
+                y={s.y}
+                width={s.side}
+                height={s.side}
+                fill={c.inks?.[k.code] || c.legend}
+              />
+            ))
           ) : (
-            <text
-              x=".18"
-              y=".35"
-              fontSize={k.label.length === 1 ? 0.24 : 0.154}
-              fontWeight="600"
-              fill={c.inks?.[k.code] || c.legend}
-            >
-              {engravingFor(k, c)}
-            </text>
+            <Legend c={c} k={k} />
           )}
         </g>
       ))}

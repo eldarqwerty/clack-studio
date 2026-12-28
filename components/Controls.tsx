@@ -2,6 +2,7 @@
 import { sizes, tones, boardFor, layoutNames } from "@/lib/board";
 import { useStore, keyDown, keyUp } from "@/lib/store";
 import { strike } from "@/lib/audio";
+import { releaseFocus } from "./Common";
 import { useState, useEffect, useRef } from "react";
 import { Play, Square } from "lucide-react";
 
@@ -37,17 +38,17 @@ export function TonePicker() {
     <div className="tonePicker">
       <div className="between">
         <b>Typing sound</b>
-        <small>WEB AUDIO</small>
       </div>
       <div className="segments" role="group" aria-label="Typing sound">
         {tones.map((tone) => (
           <button
             key={tone}
             aria-pressed={tone === c.tone}
-            onClick={() => {
+            onClick={(e) => {
+              releaseFocus(e);
               if (tone !== c.tone) change({ tone });
               if (!muted && volume)
-                strike(c.switch, "KeyA", false, volume, tone);
+                strike(c.switch, "KeyA", false, volume, tone, c);
             }}
           >
             {tone}

@@ -3,35 +3,29 @@ import { cloud } from "@/lib/cloud";
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import {
-  ArrowRight,
-  Copy,
-  Pencil,
-  Trash2,
-  Globe,
-  Lock,
-  LogOut,
-  Plus,
-} from "lucide-react";
-import { Build, initial, Score, User } from "@/lib/board";
+import { Copy, Pencil, Trash2, Globe, Lock, LogOut, Plus } from "lucide-react";
+import { Build, initial, Score } from "@/lib/board";
 import { api, useStore } from "@/lib/store";
-import { localList, removeBuild, saveBuild, scores } from "@/lib/library";
+import {
+  adoptBuilds,
+  listBuilds,
+  localList,
+  removeBuild,
+  saveBuild,
+  scores,
+} from "@/lib/library";
+import { AuthForm } from "@/components/Auth";
+import { PublishDialog } from "@/components/Publish";
 import { Preview } from "@/components/Board";
 import { Modal } from "@/components/Modal";
 import { Theme } from "@/components/Header";
 import { Chart } from "@/components/Chart";
 
 function Auth() {
-  const [register, create] = useState(false),
-    [error, warn] = useState(""),
-    [busy, wait] = useState(false);
+  const [register, create] = useState(false);
   return (
     <div className="auth">
       <div>
-        <div className="tag">
-          <i />
-          YOUR ACCOUNT
-        </div>
         <h2>
           {register ? "Join CLACK" : "Sign in"}
           <span>.</span>
@@ -41,79 +35,7 @@ function Auth() {
           in the Gallery.
         </p>
       </div>
-      <form
-        className="stack"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          const body = Object.fromEntries(new FormData(e.currentTarget));
-          wait(true);
-          warn("");
-          try {
-            const user = await api<User>(
-              register ? "register" : "login",
-              "POST",
-              body,
-            );
-            useStore.setState({ user, id: "" });
-          } catch (err) {
-            warn((err as Error).message);
-          } finally {
-            wait(false);
-          }
-        }}
-      >
-        {register && (
-          <label>
-            Name
-            <input
-              className="field"
-              autoComplete="name"
-              name="name"
-              required
-              maxLength={48}
-            />
-          </label>
-        )}
-        <label>
-          Email
-          <input
-            className="field"
-            type="email"
-            name="email"
-            autoComplete="email"
-            required
-          />
-        </label>
-        <label>
-          Password
-          <input
-            className="field"
-            type="password"
-            name="password"
-            autoComplete={register ? "new-password" : "current-password"}
-            placeholder="At least 8 characters"
-            minLength={8}
-            maxLength={128}
-            required
-          />
-        </label>
-        {error && <span role="alert">{error}</span>}
-        <div className="flex gap-4 items-center flex-wrap">
-          <button className="btn orange" disabled={busy}>
-            {register ? "Register" : "Sign in"} <ArrowRight size={17} />
-          </button>
-          <button
-            type="button"
-            className="textLink"
-            onClick={() => {
-              create(!register);
-              warn("");
-            }}
-          >
-            {register ? "Sign in instead" : "Create account"}
-          </button>
-        </div>
-      </form>
+      <AuthForm register={register} toggle={create} />
     </div>
   );
 }
@@ -121,16 +43,25 @@ export default function Profile() {
   const { user, toast, load } = useStore();
   const [builds, list] = useState<Build[]>([]),
     [history, results] = useState<Score[]>([]),
-    [action, set] = useState<{ title: string; b: Build }>();
+    [action, set] = useState<{ title: string; b: Build }>(),
+    [total, count] = useState(0),
+    [device, onDevice] = useState(0),
+    [busy, wait] = useState(false);
   const router = useRouter();
-  const refresh = useCallback(async () => {
-    try {
-      list(user ? await api<Build[]>("builds") : localList<Build>("builds"));
-      results(await scores());
-    } catch {
-      toast("Unable to load profile");
-    }
-  }, [user, toast]);
+  const refresh = useCallback(
+    async (atLeast = 1) => {
+      try {
+        const saved = await listBuilds(atLeast);
+        list(saved.items);
+        count(saved.total);
+        onDevice(user ? localList<Build>("builds").length : 0);
+        results(await scores());
+      } catch {
+        toast("Unable to load profile");
+      }
+    },
+    [user, toast],
+  );
   useEffect(() => {
     void refresh();
   }, [refresh]);
@@ -152,10 +83,10 @@ export default function Profile() {
           title === "Rename" ? undefined : !b.isPublic,
         );
         if (saved.id === useStore.getState().id)
-          useStore.setState({ name: saved.name });
+          useStore.setState({ name: saved.name, live: saved.isPublic });
       }
       set(undefined);
-      await refresh();
+      await refresh(builds.length);
     } catch (err) {
       toast((err as Error).message);
     }
@@ -183,10 +114,6 @@ export default function Profile() {
         <Auth />
       ) : (
         <section>
-          <div className="tag">
-            <i />
-            LOCAL LIBRARY
-          </div>
           <h2>
             My collection<span>.</span>
           </h2>
@@ -199,18 +126,42 @@ export default function Profile() {
       <div className="profileBlock">
         <div className="between flex-wrap gap-3">
           <h3>
-            {user ? "Your builds" : "On this device"}{" "}
-            <small>/ {builds.length}</small>
+            {user ? "Your builds" : "On this device"} <small>/ {total}</small>
           </h3>
           <Link className="btn small black" href="/studio">
             Open Studio <Plus size={16} />
           </Link>
         </div>
+        {!!device && (
+          <div className="deviceNote between flex-wrap gap-3">
+            <p>
+              {device === 1 ? "1 build is" : device + " builds are"} saved only
+              in this browser.
+            </p>
+            <button
+              className="btn small outline"
+              disabled={busy}
+              onClick={async () => {
+                wait(true);
+                try {
+                  await adoptBuilds();
+                  toast("Added to your account");
+                } catch (err) {
+                  toast((err as Error).message);
+                }
+                await refresh();
+                wait(false);
+              }}
+            >
+              Add to your account
+            </button>
+          </div>
+        )}
         {builds.map((b) => (
           <article className="saved" key={b.id}>
             <button
               onClick={() => {
-                load(b.configuration, b.name, b.id);
+                load(b.configuration, b.name, b.id, b.isPublic);
                 router.push("/studio");
               }}
             >
@@ -219,7 +170,13 @@ export default function Profile() {
                 <h4>{b.name}</h4>
                 <small>
                   {b.configuration.size ?? "60%"} · {b.configuration.switch} /{" "}
-                  {b.isPublic ? "Published" : user ? "Private" : "Guest"}
+                  {b.hidden && b.isPublic
+                    ? "Hidden by a moderator"
+                    : b.isPublic
+                      ? "Published"
+                      : user
+                        ? "Private"
+                        : "Guest"}
                 </small>
               </span>
             </button>
@@ -242,7 +199,7 @@ export default function Profile() {
                     aria-label={title}
                     className="icon"
                     onClick={() =>
-                      title === "Delete" || title === "Rename"
+                      title !== "Duplicate" && title !== "Unpublish"
                         ? set({ title, b })
                         : change(title, b)
                     }
@@ -254,6 +211,14 @@ export default function Profile() {
             </div>
           </article>
         ))}
+        {builds.length < total && (
+          <button
+            className="btn small outline more"
+            onClick={() => refresh(builds.length + 1)}
+          >
+            Load more
+          </button>
+        )}
         {!builds.length && (
           <p>Save your first design in Studio to see it here.</p>
         )}
@@ -303,7 +268,16 @@ export default function Profile() {
       <div className="profileBlock">
         <Theme />
       </div>
-      {action && (
+      {action?.title === "Publish" && (
+        <PublishDialog
+          name={action.b.name}
+          c={action.b.configuration}
+          id={action.b.id}
+          close={() => set(undefined)}
+          done={() => refresh(builds.length)}
+        />
+      )}
+      {action && action.title !== "Publish" && (
         <Modal title={action.title + " build"} close={() => set(undefined)}>
           <form
             className="stack"

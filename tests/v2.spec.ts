@@ -44,7 +44,15 @@ test("ASMR playback, immersive controls and settings", async ({ page }) => {
   });
   await page.getByLabel("Camera").selectOption("Static");
   await page.getByLabel("Pattern").selectOption("Spacebar ASMR");
+  await expect(page.getByLabel("Rain volume")).toBeVisible();
   await page.getByLabel("Ambience").selectOption("Ocean Waves");
+  const levels = () =>
+    page.evaluate(() => JSON.parse(localStorage.getItem("clack-session")!));
+  const before = await levels();
+  await page.getByLabel("Ocean volume").fill("0.75");
+  await expect
+    .poll(levels)
+    .toEqual({ ...before, ambient: "Ocean Waves", ambientLevel: 0.75 });
   await page.getByLabel("Sleep timer").selectOption("5");
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect
@@ -104,5 +112,44 @@ test("Studio renders glass, hardware, engraving and optimized image uploads", as
   await page.getByRole("button", { name: /Details/ }).click();
   await expect(page.getByLabel("Knob finish")).toHaveValue("Orange");
   await expect(page.getByLabel("Display mode")).toHaveValue("Pixel Cat");
+  expect(errors).toEqual([]);
+});
+test("case, plate and build quality change the board and survive a reload", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text().slice(0, 700));
+  });
+  await page.goto("/studio");
+  const canvas = page.locator(".board canvas");
+  await expect(canvas).toBeVisible();
+  await page.waitForTimeout(1200);
+  const image = async () => (await canvas.screenshot()).toString("base64");
+  let last = await image();
+  const pressed = (name: RegExp | string) =>
+    page.getByRole("button", { name, exact: typeof name === "string" });
+  for (const name of [
+    /^Polycarbonate Frosted/,
+    /^Acrylic/,
+    /^Wood/,
+    "Basic",
+    "Custom",
+  ]) {
+    await pressed(name).click();
+    await expect(pressed(name)).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(image).not.toBe(last);
+    await page.waitForTimeout(500);
+    last = await image();
+  }
+  await expect(page.getByText(/wide polished chamfers/)).toBeVisible();
+  await expect(page.getByText(/This is a simulation/)).toBeVisible();
+  await pressed(/^Brass/).click();
+  await page.getByRole("button", { name: "Exploded view" }).click();
+  await page.waitForTimeout(800);
+  await page.reload();
+  for (const name of [/^Wood/, "Custom", /^Brass/])
+    await expect(pressed(name)).toHaveAttribute("aria-pressed", "true");
   expect(errors).toEqual([]);
 });

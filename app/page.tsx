@@ -43,9 +43,6 @@ export default function Home() {
         </div>
         <section className="intro">
           <div className="headline">
-            <div className="tag">
-              <i /> CLACK <em>/</em> MODEL 01
-            </div>
             <h1>
               {["MAKE IT", "YOURS"].map((line, i) => (
                 <span key={line}>
@@ -107,10 +104,6 @@ export default function Home() {
         </section>
         <section id="detail" className="story">
           <div>
-            <div className="tag">
-              <i />
-              01 / FORM
-            </div>
             <h2>
               Every detail
               <br />
@@ -124,10 +117,6 @@ export default function Home() {
         </section>
         <section className="story">
           <div>
-            <div className="tag">
-              <i />
-              02 / CONSTRUCTION
-            </div>
             <h2>
               Built from the
               <br />
@@ -138,10 +127,6 @@ export default function Home() {
         </section>
       </div>
       <section className="soundStory">
-        <div className="tag">
-          <i />
-          03 / SWITCHES
-        </div>
         <h2>Find your sound.</h2>
         <Switches />
         <Link href="/sound-lab" className="btn orange">
@@ -150,10 +135,6 @@ export default function Home() {
       </section>
       <section className="colorStory">
         <div>
-          <div className="tag">
-            <i />
-            04 / PALETTE
-          </div>
           <h2>
             Your colors.
             <br />

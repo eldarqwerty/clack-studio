@@ -338,12 +338,8 @@ function Scene(props: Props) {
             ? 0.28 * orbit
             : macro
               ? 0.18 * orbit
-              : orbit * 0.52;
-        target.zoom = macro
-          ? 2.28 + 0.22 * drift
-          : auto
-            ? 1.08 + 0.24 * orbit
-            : 1;
+              : orbit * 0.42;
+        target.zoom = macro ? 2.28 + 0.22 * drift : auto ? 1 + 0.12 * orbit : 1;
         target.px = macro ? model.width * 0.25 * Math.sin(t * 0.125) : 0;
         moving = !top;
       }
@@ -367,9 +363,14 @@ function Scene(props: Props) {
         Math.max(
           model.depth + 2.3,
           hero ? 10.15 : mode ? 10.35 : 8.95,
+          // The height of the turned board on screen, with room for its shadow.
           mode && w > 760 && !["Top Down", "Side View", "Static"].includes(mode)
-            ? model.depth * 0.96 + model.width * 0.38
-            : 0,
+            ? model.depth * 0.95 +
+                model.width * 0.43 +
+                (mode === "Cinematic Auto" ? 3 : 1.2)
+            : !hero
+              ? model.depth * 0.94 + model.width * 0.17 + 1.9
+              : 0,
         ),
     );
     const exp = cam.exp,
@@ -460,31 +461,51 @@ export default function WebGL(props: Props) {
         toneMapping: T.NoToneMapping,
       }}
     >
-      <hemisphereLight args={["#fffefa", "#a9a49f", 1.56]} />
+      <hemisphereLight args={["#fffefa", "#aea59a", 1.2]} />
       <directionalLight
-        position={[-6, 9, 2]}
-        intensity={1.81 * (props.lux ?? 1)}
-        color={lighting?.[2] ?? "#fffefa"}
+        position={[-6, 9, 4.5]}
+        intensity={1.68 * (props.lux ?? 1)}
+        color={lighting?.[2] ?? "#fff9ee"}
       />
       <directionalLight
         position={[6, 4, -4]}
-        intensity={lighting ? 1.65 : 0.45}
-        color={lighting?.[3] ?? "#f8f8ff"}
+        intensity={lighting ? 1.65 : 0.5}
+        color={lighting?.[3] ?? "#f4f6ff"}
       />
-      <Environment resolution={64} environmentIntensity={0.4} frames={1}>
+      {/* Drawn once into the reflection map, so extra panels cost nothing per
+          frame: a softbox above, a low panel in front, two narrow strips. */}
+      <Environment resolution={128} environmentIntensity={0.42} frames={1}>
         <Lightformer
-          intensity={2.3}
+          intensity={2}
           position={[-3, 6, 0]}
           rotation-x={Math.PI / 2}
           scale={[9, 6, 1]}
         />
-        <Lightformer intensity={2} position={[3, 1, -6]} scale={[7, 4, 1]} />
+        <Lightformer intensity={1.8} position={[3, 1, -6]} scale={[7, 4, 1]} />
+        <Lightformer
+          intensity={1.7}
+          position={[0, 0.6, 8]}
+          scale={[12, 4, 1]}
+        />
+        <Lightformer
+          intensity={7}
+          position={[0, 5, 5]}
+          rotation-x={Math.PI / 4}
+          scale={[11, 0.45, 1]}
+        />
+        <Lightformer
+          intensity={5}
+          position={[-7, 3, 1]}
+          rotation-y={Math.PI / 2}
+          scale={[7, 0.5, 1]}
+        />
       </Environment>
       <Scene
         key={[
           props.c.size,
           props.c.profile,
           props.c.cap,
+          props.c.quality,
           props.c.lcd,
           props.c.knob,
         ].join()}

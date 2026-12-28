@@ -3,19 +3,22 @@ import { cloud } from "./cloud";
 import { create } from "zustand";
 import { Config, initial, User, configSchema, boardFor } from "./board";
 import { strike, level } from "./audio";
+import { prepare } from "./recordings";
 type State = {
   c: Config;
   past: Config[];
   future: Config[];
   id: string;
   name: string;
+  // Whether the open build is currently in the Gallery.
+  live: boolean;
   user: User | null;
   ready: boolean;
   volume: number;
   muted: boolean;
   notice: string;
   change: (d: Partial<Config>, merge?: boolean) => void;
-  load: (config: Config, name?: string, id?: string) => void;
+  load: (config: Config, name?: string, id?: string, live?: boolean) => void;
   undo: (reverse?: boolean) => void;
   sound: (v: number, m?: boolean) => void;
   toast: (s: string) => void;
@@ -27,6 +30,7 @@ export const useStore = create<State>((set, get) => ({
   future: [],
   name: "My Model 01",
   id: "",
+  live: false,
   user: null,
   ready: false,
   volume: 0.65,
@@ -38,8 +42,8 @@ export const useStore = create<State>((set, get) => ({
       past: merge ? s.past : [...s.past.slice(-69), s.c],
       future: [],
     })),
-  load: (c, name = "My Model 01", id = "") =>
-    set({ c: configSchema.parse(c), id, name, past: [], future: [] }),
+  load: (c, name = "My Model 01", id = "", live = false) =>
+    set({ c: configSchema.parse(c), id, name, live, past: [], future: [] }),
   undo: (reverse = false) => {
     const { past, future, c } = get();
     if (reverse && future.length)
@@ -82,7 +86,7 @@ export function keyDown(code: string) {
   pressed.add(code);
   pressTime.set(code, performance.now());
   const { muted, volume, c } = useStore.getState();
-  if (!muted) strike(c.switch, code, false, volume, c.tone);
+  if (!muted) strike(c.switch, code, false, volume, c.tone, c);
   window.dispatchEvent(new Event("clack"));
 }
 export function keyUp(code: string) {
@@ -99,7 +103,7 @@ export function keyUp(code: string) {
   if (delay > 0) setTimeout(lift, delay);
   else lift();
   const { muted, volume, c } = useStore.getState();
-  if (!muted) strike(c.switch, code, true, volume, c.tone);
+  if (!muted) strike(c.switch, code, true, volume, c.tone, c);
   window.dispatchEvent(new Event("clack"));
 }
 export async function api<T>(
@@ -114,6 +118,9 @@ export async function api<T>(
     cache: "no-store",
   });
   const data = await r.json();
+  // The session has ended: show the signed-out state instead of failing again.
+  if (r.status === 401 && useStore.getState().user)
+    useStore.setState({ user: null, live: false });
   if (!r.ok) throw Error(data.error || "Please try again");
   return data;
 }
@@ -126,20 +133,34 @@ export function hydrate() {
         c: cfg.data,
         name: raw.name,
         id: raw.id,
+        live: raw.live === true,
         volume: raw.volume,
         muted: raw.muted,
       });
   } catch {}
   useStore.setState({ ready: true });
+  let voice: Config["switch"] | undefined;
+  function load(type: Config["switch"]) {
+    if (type === voice) return;
+    voice = type;
+    void prepare(type, true).then((ok) => {
+      if (!ok && useStore.getState().c.switch === type)
+        useStore
+          .getState()
+          .toast("Recording unavailable. Playing a synthesized version.");
+    });
+  }
+  load(useStore.getState().c.switch);
   if (cloud)
     void api<{ user: User | null }>("me")
       .then(({ user }) => useStore.setState({ user }))
       .catch(() => {});
-  return useStore.subscribe(({ c, id, name, volume, muted }) => {
+  return useStore.subscribe(({ c, id, name, live, volume, muted }) => {
+    load(c.switch);
     try {
       localStorage.setItem(
         "clack-v1",
-        JSON.stringify({ c, id, name, volume, muted }),
+        JSON.stringify({ c, id, name, live, volume, muted }),
       );
     } catch {}
   });

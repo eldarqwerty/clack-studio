@@ -22,17 +22,30 @@ import {
   Check,
   ChevronDown,
   Rotate3D,
+  Globe,
 } from "lucide-react";
 import Advanced from "@/components/Advanced";
 import Board, { View } from "@/components/Board";
 import { LayoutPicker, TonePicker } from "@/components/Controls";
-import { Layers, Switches, Volume } from "@/components/Common";
+import {
+  Layers,
+  MaterialNote,
+  SoundNote,
+  Switches,
+  Volume,
+} from "@/components/Common";
 import { Modal } from "@/components/Modal";
+import { PublishDialog } from "@/components/Publish";
 import {
   cases,
   color,
   Config,
   finishes,
+  finishInfo,
+  plates,
+  plateInfo,
+  qualities,
+  qualityInfo,
   groups,
   initial,
   Key,
@@ -42,6 +55,14 @@ import {
 import { editable, useStore } from "@/lib/store";
 import { saveBuild, share, readShare } from "@/lib/library";
 
+const caseOrder = [
+  "Matte Plastic",
+  "Polycarbonate",
+  "Anodized Aluminum",
+  "Brushed Metal",
+  "Acrylic",
+  "Wood",
+] as const;
 const tabs = ["Case", "Keycaps", "Switches", "Lighting", "Details"];
 const names = ["Main keys", "Modifiers", "Accents", "Space", "Enter", "Escape"];
 function Color({
@@ -98,7 +119,7 @@ function Range({
   );
 }
 export default function Studio() {
-  const { c, change, undo, past, future, name, id, toast, user, ready } =
+  const { c, change, undo, past, future, name, id, live, toast, user, ready } =
     useStore();
   const [tab, setTab] = useState(0),
     [selected, select] = useState<Key>(),
@@ -276,10 +297,7 @@ export default function Studio() {
         ) : (
           <>
             <div className="toolrow">
-              <div className="tag">
-                <i />
-                {photo ? "PHOTO MODE" : "MODEL 01 / " + c.size}
-              </div>
+              {photo && <div className="tag">Photo mode</div>}
               <div className="toolbar">
                 {tools.map(([title, Icon, fn, disabled]) => (
                   <button
@@ -419,7 +437,6 @@ export default function Studio() {
                   select(undefined);
                 }}
               >
-                <small>0{i + 1}</small>
                 {t}
               </button>
             ))}
@@ -432,20 +449,42 @@ export default function Studio() {
           >
             {tab === 0 && (
               <>
-                <h4>Material</h4>
+                <h4>Case material</h4>
                 <div className="choices">
-                  {finishes.map((f, i) => (
+                  {caseOrder.map((f) => (
                     <button
                       key={f}
                       aria-pressed={f === c.finish}
                       onClick={() => change({ finish: f })}
                     >
-                      <i className={"finish f" + i} />
-                      {f}
+                      <i className={"finish f" + finishes.indexOf(f)} />
+                      <span>
+                        {finishInfo[f][0]}
+                        <small>{finishInfo[f][1]}</small>
+                      </span>
                       {c.finish === f && <Check size={16} />}
                     </button>
                   ))}
                 </div>
+                <h4 id="quality">Build quality</h4>
+                <div
+                  className="segments"
+                  role="group"
+                  aria-labelledby="quality"
+                >
+                  {qualities.map((q) => (
+                    <button
+                      key={q}
+                      aria-pressed={q === c.quality}
+                      onClick={() => {
+                        if (q !== c.quality) change({ quality: q });
+                      }}
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
+                <p>{qualityInfo[c.quality]}</p>
                 <h4>Case color</h4>
                 <div className="swatches">
                   {Object.entries(cases).map(([name, hex]) => (
@@ -460,6 +499,31 @@ export default function Studio() {
                   ))}
                 </div>
                 {colorControl("Custom color", "shell")}
+                <h4>Plate</h4>
+                <div className="choices">
+                  {plates.map((p) => (
+                    <button
+                      key={p}
+                      aria-pressed={p === c.plate}
+                      onClick={() => change({ plate: p })}
+                    >
+                      <i
+                        className="finish"
+                        style={{ background: plateInfo[p][0] }}
+                      />
+                      <span>
+                        {p}
+                        <small>{plateInfo[p][1]}</small>
+                      </span>
+                      {c.plate === p && <Check size={16} />}
+                    </button>
+                  ))}
+                </div>
+                <p>
+                  The plate sits under the keycaps. Take the keyboard apart to
+                  see it.
+                </p>
+                <MaterialNote />
               </>
             )}
             {tab === 1 && (
@@ -520,7 +584,8 @@ export default function Studio() {
                 <Volume />
                 <h4>Mechanical switches</h4>
                 <Switches compact />
-                <p>Sound simulations inspired by real switches.</p>
+                <SoundNote />
+                <MaterialNote />
               </>
             )}
             {tab === 3 && (
@@ -574,9 +639,29 @@ export default function Studio() {
               </>
             )}
           </motion.div>
+          {cloud && (
+            <div className="publishBar">
+              <button className="btn orange" onClick={() => show("Publish")}>
+                <Globe size={18} />
+                {user && live ? "Update in Gallery" : "Publish"}
+              </button>
+            </div>
+          )}
         </aside>
       )}
-      {modal && (
+      {modal === "Publish" && (
+        <PublishDialog
+          name={name}
+          c={c}
+          id={id}
+          live={live}
+          close={() => show("")}
+          done={(b) => {
+            useStore.setState({ name: b.name, id: b.id, live: true });
+          }}
+        />
+      )}
+      {modal && modal !== "Publish" && (
         <Modal title={modal} close={() => show("")}>
           {modal === "Share design" ? (
             <>
@@ -620,7 +705,11 @@ export default function Studio() {
                     modal.startsWith("Dup") ? "" : id,
                     form.has("publish") ? true : undefined,
                   );
-                  useStore.setState({ name: b.name, id: b.id });
+                  useStore.setState({
+                    name: b.name,
+                    id: b.id,
+                    live: b.isPublic,
+                  });
                   show("");
                   toast(user ? "Saved to profile" : "Saved on this device");
                 } catch (err) {
@@ -643,7 +732,11 @@ export default function Studio() {
                   }
                 />
               </label>
-              {user ? (
+              {user && live && !modal.startsWith("Dup") ? (
+                <p>
+                  This build is published. Saving updates it in the Gallery.
+                </p>
+              ) : user ? (
                 <label>
                   <input type="checkbox" name="publish" /> Publish to Gallery
                 </label>

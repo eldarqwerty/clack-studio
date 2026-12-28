@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [layouts, scenario, v2]
+        suite: [layouts, scenario, v2, gallery]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,6 +17,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # The site uses PostgreSQL types on Vercel and SQLite types here.
+      - run: npx prisma generate && npm run typecheck
+        env:
+          DATABASE_URL: postgresql://unused
       - run: npm run setup
       - run: npm run typecheck
       - run: npm run lint

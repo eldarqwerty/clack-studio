@@ -3,11 +3,16 @@ import { metrics, physical, consistency, passage } from "../lib/typing";
 import {
   sizes,
   boardFor,
+  color,
   tones,
   switches,
   configSchema,
   initial,
   presets,
+  finishes,
+  finishInfo,
+  plates,
+  qualities,
 } from "../lib/board";
 describe("ANSI layout", () => {
   const keys = boardFor("60%").keys;
@@ -93,7 +98,11 @@ describe("typing metrics", () => {
 });
 
 import { patterns, step, settings, defaultSession } from "../lib/session";
-import { engravingFor } from "../lib/legends";
+import { readFileSync } from "node:fs";
+import { groupFor, recordings } from "../lib/recordings";
+import { official } from "../lib/official";
+import { materialTone } from "../lib/audio";
+import { engravingFor, hasIcon, winSquares } from "../lib/legends";
 describe("CLACK 2", () => {
   it("uses physical keys from each layout for all ASMR patterns", () => {
     for (const size of sizes)
@@ -119,6 +128,145 @@ describe("CLACK 2", () => {
     expect(engravingFor(key, { ...initial, language: "Russian" })).toBe("А");
     expect(engravingFor(key, { ...initial, language: "EN / RU" })).toBe("F А");
     expect(engravingFor(key, { ...initial, language: "Blank" })).toBe("");
+  });
+  it("prints the four-square icon on Win keys in every size and language", () => {
+    const counts = sizes.map((size) => {
+      const icons = boardFor(size).keys.filter(hasIcon);
+      expect(icons.every((k) => /^Meta(Left|Right)$/.test(k.code))).toBe(true);
+      for (const language of ["English", "Russian", "EN / RU"] as const)
+        for (const k of icons)
+          expect(engravingFor(k, { ...initial, language })).toBe("Win");
+      expect(engravingFor(icons[0], { ...initial, language: "Blank" })).toBe(
+        "",
+      );
+      return icons.length;
+    });
+    expect(counts).toEqual([2, 1, 1, 2, 2]);
+    const [a, b, c, d] = winSquares(10, 20, 50);
+    expect(b.x).toBeGreaterThan(a.x + a.side);
+    expect(c.y).toBeGreaterThan(a.y + a.side);
+    expect(d.x + d.side).toBeCloseTo(60);
+    expect(d.y + d.side).toBeCloseTo(70);
+  });
+  it("keeps the switches of official builds when the list grows", () => {
+    expect(presets.map((p) => p.config.switch)).toEqual([
+      "Creamy Yellow",
+      "Creamy Blue",
+      "Oil King",
+      "Milky Yellow",
+      "Silent Red",
+      "North Pole",
+      "Linear",
+      "Tactile",
+      "Clicky",
+      "Creamy Yellow",
+      "North Pole",
+      "Oil King",
+      "Milky Yellow",
+      "Silent Red",
+      "North Pole",
+      "Linear",
+      "Tactile",
+      "Clicky",
+    ]);
+  });
+  it("packs distinct press and release takes inside each recording", () => {
+    for (const [name, r] of Object.entries(recordings)) {
+      expect(switches).toContain(name);
+      const wav = readFileSync("public" + r.file);
+      expect(wav.readUInt16LE(22)).toBe(1);
+      expect(wav.readUInt32LE(24)).toBe(48000);
+      const frames = (wav.length - 44) / 2;
+      expect(r.key.length).toBeGreaterThanOrEqual(7);
+      expect(r.big.length).toBeGreaterThanOrEqual(3);
+      expect(r.space.length).toBeGreaterThanOrEqual(1);
+      let end = 0;
+      for (const [press, a, lift, b] of [...r.key, ...r.big, ...r.space]) {
+        expect(press).toBeGreaterThanOrEqual(end);
+        expect(lift).toBeGreaterThanOrEqual(press + a);
+        end = lift + b;
+        // The hit lands within 12 ms, so there is no silence before it.
+        let peak = 0,
+          at = 0;
+        for (let i = 0; i < a; i++) {
+          const v = Math.abs(wav.readInt16LE(44 + (press + i) * 2));
+          if (v > peak) [peak, at] = [v, i];
+        }
+        expect(at / 48).toBeLessThan(12);
+        expect(peak).toBeLessThan(32767);
+      }
+      expect(end).toBeLessThanOrEqual(frames);
+    }
+    expect(groupFor("Space")).toBe("space");
+    expect(groupFor("NumpadEnter")).toBe("big");
+    expect(groupFor("KeyQ")).toBe("key");
+  });
+  it("opens builds saved before plates and build quality existed", () => {
+    const old: Record<string, unknown> = { ...initial };
+    delete old.plate;
+    delete old.quality;
+    for (const finish of [
+      "Matte Plastic",
+      "Anodized Aluminum",
+      "Brushed Metal",
+    ])
+      expect(configSchema.parse({ ...old, finish })).toEqual({
+        ...initial,
+        finish,
+        plate: "Aluminum",
+        quality: "Premium",
+      });
+    for (const finish of finishes)
+      for (const plate of plates)
+        for (const quality of qualities)
+          expect(
+            configSchema.safeParse({ ...old, finish, plate, quality }).success,
+          ).toBe(true);
+    expect(configSchema.safeParse({ ...old, plate: "Gold" }).success).toBe(
+      false,
+    );
+    expect(new Set(finishes.map((f) => finishInfo[f][0])).size).toBe(
+      finishes.length,
+    );
+  });
+  it("keeps the simulated tone of case and plate subtle", () => {
+    expect(materialTone("Matte Plastic", "Aluminum")).toEqual([0, 0, 0]);
+    for (const finish of finishes)
+      for (const plate of plates)
+        for (const db of materialTone(finish, plate))
+          expect(Math.abs(db)).toBeLessThanOrEqual(4.5);
+  });
+  it("ships twelve distinct official designs with readable legends", () => {
+    expect(official.length).toBe(12);
+    const names = [...official, ...presets].map((b) => b.name);
+    expect(new Set(names).size).toBe(names.length);
+    for (const key of ["main", "shell"] as const)
+      expect(new Set(official.map((b) => b.config[key])).size).toBe(12);
+    for (const key of ["finish", "plate", "quality", "size"] as const)
+      expect(new Set(official.map((b) => b.config[key])).size).toBe(
+        { finish: 6, plate: 5, quality: 3, size: 5 }[key],
+      );
+    const light = (hex: string) =>
+      [0.2126, 0.7152, 0.0722].reduce((sum, k, i) => {
+        const v = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255;
+        return (
+          sum + k * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+        );
+      }, 0);
+    for (const { name, config: c } of official) {
+      expect(configSchema.parse(JSON.parse(JSON.stringify(c)))).toEqual(c);
+      if (c.language === "Blank") continue;
+      for (const k of boardFor(c.size).keys) {
+        const [a, b] = [
+          light(color(c, k)),
+          light(c.inks[k.code] || c.legend),
+        ].sort((x, y) => y - x);
+        expect(
+          (a + 0.05) / (b + 0.05),
+          name + " " + k.code,
+        ).toBeGreaterThanOrEqual(3);
+      }
+    }
   });
   it("rejects remote URLs and invalid display settings", () => {
     expect(

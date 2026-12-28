@@ -1,9 +1,21 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { boardFor, Key, Config, color, specs } from "./board";
+import { boardFor, Key, Config, color, plateInfo, specs } from "./board";
 
+import {
+  mergeGeometries,
+  toCreasedNormals,
+} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { hardware } from "./hardware";
-import { printing } from "./legends";
+import {
+  builds,
+  contactShadow,
+  grainTexture,
+  plateLooks,
+  shellMaterial,
+  softKnee,
+} from "./surface";
+import { printing, spaceTiles } from "./legends";
 // A continuous loft, with a rounded skirt, a bevel and a cylindrical dish.
 function keycap(width: number, profile: Config["profile"], row: number) {
   const [lift, taper, depth, tilt] = {
@@ -120,7 +132,7 @@ function texture(
   draw(canvas.getContext("2d")!);
   const t = new T.CanvasTexture(canvas);
   t.colorSpace = T.SRGBColorSpace;
-  t.anisotropy = 8;
+  t.anisotropy = 4;
   return t;
 }
 const cols = 11,
@@ -136,12 +148,12 @@ function plastic(opts: T.MeshStandardMaterialParameters = {}) {
   };
   return m;
 }
-function caps(keys: Key[], c: Config) {
+function caps(keys: Key[], c: Config, grain: T.Texture) {
   const result = new Map<string, T.InstancedMesh>();
   const atlas = texture(cols * cell, cols * cell, () => {});
   const [roughness, metalness, transmission, ior, clearcoat] = {
-    "ABS Plastic": [0.58, 0.025, 0, 1.46, 0.06],
-    "Textured PBT": [0.83, 0.01, 0, 1.46, 0],
+    "ABS Plastic": [0.3, 0, 0, 1.52, 0],
+    "Textured PBT": [0.92, 0, 0, 1.46, 0],
     "Transparent Acrylic": [0.17, 0, 0.64, 1.49, 0.55],
     "Frosted Glass": [0.46, 0, 0.56, 1.52, 0.24],
     "Crystal Clear": [0.075, 0, 0.84, 1.54, 0.78],
@@ -153,45 +165,73 @@ function caps(keys: Key[], c: Config) {
     (innerWidth < 760 ||
       navigator.hardwareConcurrency <= 4 ||
       matchMedia("(pointer:coarse)").matches);
-  const material = new T.MeshPhysicalMaterial({
-    vertexColors: true,
-    roughness,
-    metalness,
-    transmission: lite ? 0 : transmission,
-    ior,
-    thickness: 0.18,
-    clearcoat,
-    transparent: lite,
-    opacity: lite ? 1 - transmission * 0.76 : 1,
-    depthWrite: !lite,
-  });
+  // Relief, color grain and scale of the dry, sandy PBT face. ABS is smooth.
+  const [relief, speckle, density] =
+    c.cap === "Textured PBT" ? [0.19, 0.15, 0.6] : [0, 0, 1];
+  // Opaque plastic needs none of the physical layers, so it takes the cheaper
+  // standard model.
+  const material =
+    glass || clearcoat
+      ? new T.MeshPhysicalMaterial({
+          vertexColors: true,
+          roughness,
+          metalness,
+          transmission: lite ? 0 : transmission,
+          ior,
+          thickness: 0.18,
+          clearcoat,
+          transparent: lite,
+          opacity: lite ? 1 - transmission * 0.76 : 1,
+          depthWrite: !lite,
+        })
+      : new T.MeshStandardMaterial({
+          vertexColors: true,
+          roughness,
+          metalness,
+        });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.atlas = { value: atlas };
+    shader.uniforms.grainMap = { value: grain };
     shader.vertexShader =
-      "attribute vec2 tile; attribute vec3 ink; varying vec2 fontUv; varying vec3 printColor;\n" +
+      "attribute vec3 tile; attribute vec3 ink; varying vec2 fontUv; varying vec2 grainUv; varying vec3 printColor;\n" +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
- fontUv=(tile+clamp(uv,.01,.99))/11.;printColor=ink;`,
+ fontUv=(tile.xy+clamp(uv,.01,.99)*vec2(tile.z,1.))/11.;printColor=ink;
+ grainUv=(position.xz+position.y*vec2(.8,.6)+tile.xy*.37)*${density.toFixed(2)};`,
       );
     shader.fragmentShader =
-      "uniform sampler2D atlas; varying vec2 fontUv; varying vec3 printColor;\n" +
+      "uniform sampler2D atlas; uniform sampler2D grainMap; varying vec2 fontUv; varying vec2 grainUv; varying vec3 printColor;\n" +
       shader.fragmentShader
         .replace(
           "#include <color_fragment>",
           `#include <color_fragment>
- vec4 glyph=texture2D(atlas,fontUv);
+ vec4 glyph=texture2D(atlas,fontUv);${
+   relief
+     ? `
+ vec4 fine=texture2D(grainMap,grainUv)-.5;
+ diffuseColor.rgb*=1.+fine.a*${speckle.toFixed(3)};`
+     : ""
+ }
  diffuseColor.rgb=mix(diffuseColor.rgb,printColor*glyph.rgb,glyph.a);
  diffuseColor.a=mix(diffuseColor.a,1.,glyph.a);`,
+        )
+        .replace(
+          "#include <normal_fragment_maps>",
+          "#include <normal_fragment_maps>" +
+            (relief
+              ? `\n normal=normalize(normal+vec3(fine.r,fine.a,-fine.r)*${relief.toFixed(3)});`
+              : ""),
         )
         .replace(
           "#include <transmission_fragment>",
           "#include <transmission_fragment>\n#ifdef USE_TRANSMISSION\n totalDiffuse=mix(totalDiffuse,diffuseColor.rgb,glyph.a);\n#endif",
         )
+        .replace("#include <opaque_fragment>", softKnee)
         .replace(
           "#include <dithering_fragment>",
           `#include <dithering_fragment>
- gl_FragColor.rgb += (fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))-.5)*${c.cap === "Textured PBT" ? ".088" : ".022"};`,
+ gl_FragColor.rgb += (fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))-.5)*.018;`,
         );
   };
   material.customProgramCacheKey = () => c.cap;
@@ -206,7 +246,7 @@ function caps(keys: Key[], c: Config) {
       if (k.h === 2) g.scale(1, 1, 2);
       g.setAttribute(
         "tile",
-        new T.InstancedBufferAttribute(new Float32Array(count * 2), 2),
+        new T.InstancedBufferAttribute(new Float32Array(count * 3), 3),
       );
       g.setAttribute(
         "ink",
@@ -220,9 +260,15 @@ function caps(keys: Key[], c: Config) {
       index = m.userData.keys.push(k) - 1;
     m.setMatrixAt(index, matrix.makeTranslation(k.x, 0, k.z));
     m.setColorAt(index, new T.Color());
+    const space = k.code === "Space";
     m.geometry
       .getAttribute("tile")
-      .setXY(index, i % cols, cols - 1 - Math.floor(i / cols));
+      .setXYZ(
+        index,
+        space ? 0 : i % cols,
+        space ? 0 : cols - 1 - Math.floor(i / cols),
+        space ? spaceTiles : 1,
+      );
     return {
       m,
       k,
@@ -233,7 +279,7 @@ function caps(keys: Key[], c: Config) {
       glow: 0,
     };
   });
-  return { glass, refs, meshes: Array.from(result.values()), atlas };
+  return { glass, lite, refs, meshes: Array.from(result.values()), atlas };
 }
 export function makeBoard(initial: Config) {
   const size = initial.size,
@@ -246,33 +292,18 @@ export function makeBoard(initial: Config) {
     layers = Array.from({ length: 6 }, () => new T.Group());
   const [tops, switches, plate, pcb, foam, base] = layers;
   root.add(...layers);
-  const cap = caps(keys, initial);
+  const grain = grainTexture(),
+    cap = caps(keys, initial, grain),
+    make = builds[initial.quality];
   tops.add(...cap.meshes);
   const dark = plastic({ color: 0x292826 }),
-    shell = plastic(),
+    shellSkin = shellMaterial(grain),
+    shell = shellSkin.material,
     rim = plastic(),
     silver = plastic({ color: 0xaaa9a1, metalness: 0.62, roughness: 0.4 }),
     rubber = plastic({ color: 0x343436 }),
-    stem = plastic();
-  const brushed = { value: 0 };
-  shell.onBeforeCompile = (shader) => {
-    shader.uniforms.brushed = brushed;
-    shader.vertexShader =
-      "varying vec3 localCoord;\n" +
-      shader.vertexShader.replace(
-        "#include <begin_vertex>",
-        "#include <begin_vertex>\n localCoord=position;",
-      );
-    shader.fragmentShader =
-      "uniform float brushed; varying vec3 localCoord;\n" +
-      shader.fragmentShader.replace(
-        "#include <dithering_fragment>",
-        `#include <dithering_fragment>
- float band=floor(localCoord.y*260.+localCoord.z*234.);
- float grain=fract(sin(band+floor(localCoord.x*2.)*.035)*1345.4)-.5;
- gl_FragColor.rgb+=brushed*.085*grain;`,
-      );
-  };
+    stem = plastic(),
+    plateSkin = plastic();
   const box = (
     group: T.Group,
     m: T.Material,
@@ -289,9 +320,6 @@ export function makeBoard(initial: Config) {
     group.add(mesh);
     return mesh;
   };
-  box(base, shell, 0, -0.36, 0, W + 0.66, 0.48, D + 0.66, 0.16);
-  box(base, rim, 0, -0.161, 0, W + 0.62, 0.045, D + 0.62, 0.019);
-  const outline = new T.Shape();
   function rect(
     p: T.Path,
     x: number,
@@ -315,21 +343,58 @@ export function makeBoard(initial: Config) {
     p.quadraticCurveTo(l, t, l + r, t);
     return p;
   }
-  rect(outline, 0, 0, W + 0.56, D + 0.56, 0.18);
-  outline.holes.push(rect(new T.Path(), 0, 0, W + 0.22, D + 0.22, 0.1));
-  const frame = new T.Mesh(
-    new T.ExtrudeGeometry(outline, {
-      depth: 0.4,
-      bevelSegments: 5,
-      bevelSize: 0.049,
-      bevelThickness: 0.052,
-      curveSegments: 5,
-    }),
-    shell,
+  // Both halves are extruded outlines in one coordinate system, merged below
+  // into a single draw call.
+  const parts: T.BufferGeometry[] = [];
+  const joint = -0.128;
+  function half(
+    inset: number,
+    bottom: number,
+    top: number,
+    bevel: number,
+    segments: number,
+    hollow: boolean,
+  ) {
+    const outer = 0.658 - inset * 2 - bevel * 2,
+      shape = new T.Shape();
+    rect(shape, 0, 0, W + outer, D + outer, make.corner);
+    if (hollow) {
+      const inner = 0.122 + bevel * 2;
+      shape.holes.push(rect(new T.Path(), 0, 0, W + inner, D + inner, 0.1));
+    }
+    const g = new T.ExtrudeGeometry(shape, {
+      depth: top - bottom - bevel * 2,
+      bevelSegments: segments,
+      bevelSize: bevel,
+      bevelThickness: bevel,
+      curveSegments: 6,
+    });
+    g.rotateX(-Math.PI / 2);
+    g.translate(0, bottom + bevel, 0);
+    // Close the bevel that faces the joint, by how well the halves fit.
+    const p = g.getAttribute("position");
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i);
+      if (hollow && y < bottom + bevel)
+        p.setY(i, bottom + (y - bottom) * make.joint);
+      else if (hollow && Math.abs(y - bottom - bevel) < 1e-4)
+        p.setY(i, bottom + bevel * make.joint);
+      else if (!hollow && y > top - bevel - 1e-4)
+        p.setY(i, top - (top - y) * make.joint);
+    }
+    parts.push(toCreasedNormals(g, 0.5));
+  }
+  const upper = make.bevel,
+    lower = initial.quality === "Basic" ? 0.03 : 0.09;
+  half(
+    0,
+    -0.6,
+    joint - make.seam / 2,
+    lower,
+    make.segments > 1 ? 6 : initial.quality === "Custom" ? 6 : 2,
+    false,
   );
-  frame.rotation.x = -Math.PI / 2;
-  frame.position.y = -0.082;
-  base.add(frame);
+  half(make.step, joint + make.seam / 2, 0.37, upper, make.segments, true);
   box(
     base,
     dark,
@@ -365,18 +430,56 @@ export function makeBoard(initial: Config) {
           rect(new T.Path(), (l + r) / 2, -z, r - l - 0.014, h - 0.014, 0.044),
         );
     }
-    const cover = new T.Mesh(
-      new T.ExtrudeGeometry(field, {
-        depth: 0.105,
-        bevelEnabled: false,
-        curveSegments: 2,
-      }),
-      shell,
-    );
-    cover.rotation.x = -Math.PI / 2;
-    cover.position.y = 0.168;
-    base.add(cover);
+    const cover = new T.ExtrudeGeometry(field, {
+      depth: 0.105,
+      bevelEnabled: false,
+      curveSegments: 2,
+    });
+    cover.rotateX(-Math.PI / 2);
+    cover.translate(0, 0.168, 0);
+    parts.push(cover);
   }
+  for (const g of parts) {
+    g.deleteAttribute("uv");
+    // Bake the light that cannot reach the well and the foot of the case.
+    const p = g.getAttribute("position"),
+      shade = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i),
+        inside =
+          Math.abs(p.getX(i)) < W / 2 + 0.17 &&
+          Math.abs(p.getZ(i)) < D / 2 + 0.17;
+      const ao =
+        inside && y < 0.33
+          ? 0.42 + 0.5 * T.MathUtils.smoothstep(y, -0.1, 0.27)
+          : 0.62 + 0.38 * T.MathUtils.smoothstep(y, -0.62, -0.3);
+      shade.fill(ao, i * 3, i * 3 + 3);
+    }
+    g.setAttribute("color", new T.BufferAttribute(shade, 3));
+  }
+  const body = new T.Mesh(mergeGeometries(parts), shell);
+  parts.forEach((g) => g.dispose());
+  base.add(body);
+  // The recessed joint. Custom builds fill it with a brass inlay.
+  const inlay = initial.quality === "Custom",
+    recess = inlay ? 0 : 0.03,
+    overlap = inlay ? 0 : 0.015;
+  if (inlay) Object.assign(rim, { metalness: 0.45, roughness: 0.24 });
+  const ring = new T.Shape(),
+    ringSize = 0.658 - (recess + make.step) * 2;
+  rect(ring, 0, 0, W + ringSize, D + ringSize, make.corner + make.bevel);
+  ring.holes.push(rect(new T.Path(), 0, 0, W + 0.24, D + 0.24, 0.1));
+  const seam = new T.Mesh(
+    new T.ExtrudeGeometry(ring, {
+      depth: make.seam + overlap * 2,
+      bevelEnabled: false,
+      curveSegments: 6,
+    }),
+    rim,
+  );
+  seam.rotation.x = -Math.PI / 2;
+  seam.position.y = joint - make.seam / 2 - overlap;
+  base.add(seam);
   const logoMap = texture(1024, 128, (ctx) => {
     ctx.font = "900 104px Arial";
     ctx.fillStyle = "#fff";
@@ -450,7 +553,7 @@ export function makeBoard(initial: Config) {
       bevelEnabled: false,
       curveSegments: 2,
     }),
-    silver,
+    plateSkin,
   );
   metal.rotation.x = -Math.PI / 2;
   plate.add(metal);
@@ -501,28 +604,19 @@ export function makeBoard(initial: Config) {
     led.setColorAt(i, new T.Color("#252421"));
   });
   plate.add(led);
-  const shadowMap = texture(1536, 880, (ctx) => {
-    for (const [blur, opacity, dx, dz] of [
-      [83, 0.31, 10, 55],
-      [38, 0.37, 2, 27],
-      [13, 0.38, 0, 7],
-      [4, 0.25, 0, 1],
-    ]) {
-      ctx.filter = "blur(" + blur + "px)";
-      ctx.fillStyle = "rgba(34,27,18," + opacity + ")";
-      ctx.beginPath();
-      ctx.roundRect(220 + dx, 242 + dz, 1096, 396, 16);
-      ctx.fill();
-    }
-  });
+  const cast = contactShadow(W + 0.66, D + 0.66),
+    shadowMap = cast.map;
   const shadow = new T.Mesh(
-    new T.PlaneGeometry((1536 * (W + 0.66)) / 1096, (880 * (D + 0.66)) / 396),
+    new T.PlaneGeometry(cast.width, cast.depth),
     new T.MeshBasicMaterial({
       map: shadowMap,
       transparent: true,
       depthWrite: false,
     }),
   );
+  // Clear cases blend over their own shadow.
+  shadow.renderOrder = -1;
+  logo.renderOrder = 1;
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = -0.67;
   base.add(shadow);
@@ -533,7 +627,7 @@ export function makeBoard(initial: Config) {
     hit = new T.Color("#ff743e");
   // Front-to-back opaque passes let depth testing reject covered fragments
   // before the physical material and environment shaders run.
-  tops.renderOrder = -3;
+  tops.renderOrder = cap.lite ? 1 : -3;
   plate.renderOrder = -2;
   led.renderOrder = -1;
   pcb.renderOrder = -1;
@@ -550,17 +644,28 @@ export function makeBoard(initial: Config) {
   const spread = [4.15, 2.47, 1.03, -0.52, -2.03, -3.57];
   let travel = 0.148;
   const customInk = new T.Color();
-  let first = true,
+  let clear = false,
+    first = true,
     dirty = true,
     lastSplit = -1,
     lastSelection: string | undefined;
   function configure(c: Config) {
-    const mat = ["Matte Plastic", "Anodized Aluminum", "Brushed Metal"].indexOf(
-      c.finish,
-    );
-    brushed.value = mat === 2 ? 1 : 0;
-    shell.metalness = [0.03, 0.43, 0.59][mat];
-    shell.roughness = [0.57, 0.39, 0.28][mat];
+    clear = shellSkin.configure(c);
+    // A clear case lets some light through to the desk.
+    shadow.material.opacity = clear ? 0.6 : 1;
+    if (!inlay && rim.transparent !== clear) {
+      rim.transparent = clear;
+      rim.opacity = clear ? 0.5 : 1;
+      rim.needsUpdate = true;
+    }
+    const [metalness, roughness, opacity] = plateLooks[c.plate],
+      thin = opacity < 1;
+    plateSkin.color.set(plateInfo[c.plate][0]);
+    Object.assign(plateSkin, { metalness, roughness, opacity });
+    if (plateSkin.transparent !== thin) {
+      plateSkin.transparent = thin;
+      plateSkin.needsUpdate = true;
+    }
     stem.color.set(specs[c.switch][0]);
     travel = parseFloat(specs[c.switch][3]) * 0.037;
     labels.redraw(c);
@@ -611,6 +716,10 @@ export function makeBoard(initial: Config) {
       for (let i = 0; i < layers.length; i++)
         layers[i].position.y = offsets[i] + spread[i] * exp;
       led.visible = exp < 0.07;
+      // Closed, the housings sit in the shade of the keycaps.
+      frosted.color
+        .set(0xe3e6e2)
+        .multiplyScalar(0.3 + 0.7 * Math.min(1, exp * 4));
       lastSplit = exp;
     }
     // With a closed case the cap skirts and light bed conceal the switches.
@@ -621,7 +730,8 @@ export function makeBoard(initial: Config) {
     underside.visible = pitch < 0.38;
     const a = 1 - Math.exp(-dt * 11);
     let moving = approach(shell.color, shellGoal, a);
-    rim.color.copy(shell.color).multiplyScalar(0.37);
+    if (inlay) rim.color.set(0xd9a441);
+    else rim.color.copy(shell.color).multiplyScalar(0.3);
     const mode = c.light,
       phase = t * c.speed;
     const cycle =
@@ -642,6 +752,18 @@ export function makeBoard(initial: Config) {
     damage.makeEmpty();
     const pulse = mode === "Breathing" ? 0.52 + 0.48 * Math.sin(phase * 2) : 1;
     const falloff = Math.exp(-dt * 6);
+    if (clear && (cycle || dirty)) {
+      // Translucent walls pick up the key light.
+      if (mode === "Rainbow") tint.setHSL((phase * 0.14 + 1) % 1, 0.7, 0.5);
+      else tint.set(c.led);
+      shell.emissive
+        .copy(tint)
+        .multiplyScalar(
+          mode === "Off" || mode === "Reactive"
+            ? 0
+            : (mode === "Wave" ? 0.5 : pulse) * c.brightness * 0.24,
+        );
+    } else if (!clear && dirty) shell.emissive.setScalar(0);
     for (let i = 0; i < cap.refs.length; i++) {
       const r = cap.refs[i],
         { m, k, index, current, goal } = r;
@@ -727,7 +849,7 @@ export function makeBoard(initial: Config) {
     });
     accessories.dispose();
     labels.dispose();
-    [shadowMap, trace, cap.atlas, logoMap].forEach((m) => m.dispose());
+    [shadowMap, trace, cap.atlas, logoMap, grain].forEach((m) => m.dispose());
   }
   return {
     root,

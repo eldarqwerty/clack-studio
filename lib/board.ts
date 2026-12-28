@@ -55,11 +55,11 @@ const rows: Entry[][] = [
   ],
   [
     ["ControlLeft", "Ctrl", 1.25],
-    ["MetaLeft", "⌘", 1.25],
+    ["MetaLeft", "Win", 1.25],
     ["AltLeft", "Alt", 1.25],
     ["Space", "", 6.25, "space"],
     ["AltRight", "Alt", 1.25],
-    ["MetaRight", "⌘", 1.25],
+    ["MetaRight", "Win", 1.25],
     ["Fn", "Fn", 1.25, "accent"],
     ["ControlRight", "Ctrl", 1.25],
   ],
@@ -192,6 +192,8 @@ export const switches = [
   "Milky Yellow",
   "Silent Red",
   "North Pole",
+  "Topre Purple Hybrid",
+  "EG Oreo",
 ] as const;
 export type Switch = (typeof switches)[number];
 export const tones = [
@@ -213,12 +215,56 @@ export const specs: Record<Switch, [string, string, string, string]> = {
   "Milky Yellow": ["#ede198", "50 gf", "Gateron KS-3 Pro · linear", "4.0 mm"],
   "Silent Red": ["#e2777b", "45 cN", "Cherry MX2A · linear", "3.7 mm"],
   "North Pole": ["#c2dbd5", "50 gf", "Gateron Yellow · linear", "3.8 mm"],
+  "Topre Purple Hybrid": [
+    "#8d78b5",
+    "Rubber dome",
+    "Topre · PBT keycaps",
+    "4.0 mm",
+  ],
+  "EG Oreo": ["#d8d6d2", "45 gf", "Everglide · tactile", "4.0 mm"],
 };
 export const finishes = [
   "Matte Plastic",
   "Anodized Aluminum",
   "Brushed Metal",
+  "Polycarbonate",
+  "Acrylic",
+  "Wood",
 ] as const;
+export type Finish = (typeof finishes)[number];
+// Saved builds keep the stored names. Matte Plastic has always been ABS.
+export const finishInfo: Record<Finish, [string, string]> = {
+  "Matte Plastic": ["ABS plastic", "Matte, warm and light"],
+  Polycarbonate: ["Polycarbonate", "Frosted, spreads the key light"],
+  "Anodized Aluminum": ["Anodized aluminum", "Cool metal with a satin coat"],
+  "Brushed Metal": ["Brushed metal", "Fine lines along the case"],
+  Acrylic: ["Acrylic", "Clear, shows the parts inside"],
+  Wood: ["Wood", "Natural grain, case color works as a stain"],
+};
+export const plates = [
+  "Aluminum",
+  "Brass",
+  "FR4",
+  "Polycarbonate",
+  "POM",
+] as const;
+export type Plate = (typeof plates)[number];
+// Swatch color and a short description.
+export const plateInfo: Record<Plate, [string, string]> = {
+  Aluminum: ["#aaa9a1", "Balanced and even"],
+  Brass: ["#d3a03f", "Heavy, a little brighter"],
+  FR4: ["#33453a", "Fiberglass, slightly softer"],
+  Polycarbonate: ["#dfe8ea", "Flexible and deeper"],
+  POM: ["#f3f1e9", "Smooth plastic, the softest"],
+};
+export const qualities = ["Basic", "Premium", "Custom"] as const;
+export type Quality = (typeof qualities)[number];
+export const qualityInfo: Record<Quality, string> = {
+  Basic: "Coarse texture, thin edges and a visible gap between the halves.",
+  Premium: "Even satin surface, rounded edges and a tight joint.",
+  Custom:
+    "Fine surface, wide polished chamfers and a brass inlay in the joint.",
+};
 export const lights = [
   "Off",
   "Static",
@@ -329,6 +375,9 @@ export const configSchema = z
     logo: hex,
     bg: hex,
     finish: z.enum(finishes),
+    // Builds saved before these options existed open with the defaults.
+    plate: z.enum(plates).default("Aluminum"),
+    quality: z.enum(qualities).default("Premium"),
     switch: z.enum(switches),
     size: z.enum(sizes).default("60%"),
     tone: z.enum(tones).default("Stock"),
@@ -461,7 +510,8 @@ export const presets = themes.map(
       finish: finishes[i % 3],
       size: sizes[(i + 2) % 5],
       tone: "Stock",
-      switch: switches[(i + 3) % switches.length],
+      // Official builds keep their original nine voices as the list grows.
+      switch: switches[(i + 3) % 9],
       light: "Off",
       led: "#ff5914",
       brightness: 0.65,
@@ -477,6 +527,20 @@ export const initial = presets[0].config;
 export function color(c: Config, k: Key) {
   return c.paint[k.code] ?? c[k.group];
 }
+// Flat previews show wood stained by the case color, as the 3D model does.
+export function caseColor(c: Pick<Config, "finish" | "shell">) {
+  if (c.finish !== "Wood") return c.shell;
+  return (
+    "#" +
+    [0.78, 0.59, 0.43]
+      .map((k, i) =>
+        Math.round(parseInt(c.shell.slice(1 + i * 2, 3 + i * 2), 16) * k)
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("")
+  );
+}
 export type Build = {
   id: string;
   name: string;
@@ -485,8 +549,16 @@ export type Build = {
   user: { name: string; official: boolean };
   likes: number;
   liked: boolean;
+  hidden?: boolean;
+  mine?: boolean;
+  reports?: string[];
 };
-export type User = { id: string; name: string; email: string };
+export type User = {
+  id: string;
+  name: string;
+  email: string;
+  admin?: boolean;
+};
 export type Score = {
   wpm: number;
   rawWpm: number;

@@ -1,8 +1,9 @@
 "use client";
-import { useRef, useEffect } from "react";
+import { useRef, useEffect, type MouseEvent } from "react";
 import { useStore } from "@/lib/store";
 import { specs, switches, Switch, Config, presets } from "@/lib/board";
-import { strike } from "@/lib/audio";
+import { audioBus, strike } from "@/lib/audio";
+import { prepare, recordings } from "@/lib/recordings";
 import { Play, Volume2, VolumeX } from "lucide-react";
 export function Palette({ c }: { c: Config }) {
   return (
@@ -87,6 +88,11 @@ export function Volume() {
     </div>
   );
 }
+// After a mouse click, Space and Enter should play the board, not press the
+// button again. Keyboard activation (detail 0) keeps its focus.
+export function releaseFocus(e: MouseEvent<HTMLButtonElement>) {
+  if (e.detail) e.currentTarget.blur();
+}
 export function audition(type: Switch) {
   const { muted, volume, change, c } = useStore.getState();
   if (type !== c.switch) change({ switch: type });
@@ -94,13 +100,44 @@ export function audition(type: Switch) {
     useStore.getState().toast("Unmute to listen");
     return;
   }
-  {
-    strike(type, "KeyA", false, volume, c.tone);
-    setTimeout(() => {
-      if (!useStore.getState().muted && useStore.getState().c.switch === type)
-        strike(type, "KeyA", true, useStore.getState().volume, c.tone);
-    }, 118);
-  }
+  // Unlock audio inside the click, then wait for the recording if there is one.
+  audioBus();
+  const play = (release: boolean) => {
+    const s = useStore.getState();
+    if (!s.muted && s.c.switch === type)
+      strike(type, "KeyA", release, s.volume, s.c.tone, s.c);
+  };
+  const run = () => {
+    play(false);
+    setTimeout(() => play(true), 118);
+  };
+  if (recordings[type]) void prepare(type).then(run);
+  else run();
+}
+export function SoundNote() {
+  const type = useStore((s) => s.c.switch);
+  return (
+    <p className="simNote">
+      {recordings[type] ? (
+        <>
+          Real recording. Keyboard sounds from{" "}
+          <a href="https://mechvibes.com">Mechvibes</a>,{" "}
+          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>,
+          edited.
+        </>
+      ) : (
+        "Synthesized preview inspired by the real switch."
+      )}
+    </p>
+  );
+}
+export function MaterialNote() {
+  return (
+    <p className="simNote">
+      Case and plate change the tone slightly. This is a simulation, not a
+      recording of these materials.
+    </p>
+  );
 }
 export function Switches({ compact = false }: { compact?: boolean }) {
   const selected = useStore((s) => s.c.switch);
@@ -119,9 +156,10 @@ export function Switches({ compact = false }: { compact?: boolean }) {
     <div ref={list} className={"switches " + (compact ? "compact" : "")}>
       {(compact
         ? [
+            ...switches.slice(9),
             switches[3],
             switches[4],
-            ...switches.slice(5),
+            ...switches.slice(5, 9),
             ...switches.slice(0, 3),
           ]
         : [switches[3], switches[5], switches[2]]
@@ -131,7 +169,10 @@ export function Switches({ compact = false }: { compact?: boolean }) {
           <button
             key={type}
             aria-pressed={type === selected}
-            onClick={() => audition(type)}
+            onClick={(e) => {
+              releaseFocus(e);
+              audition(type);
+            }}
           >
             <span className="part" style={{ color }}>
               <i />
@@ -144,7 +185,9 @@ export function Switches({ compact = false }: { compact?: boolean }) {
               <b>{type}</b>
               <span>{sound}</span>
               <small>
-                {force} · {travel}
+                {force} ·{" "}
+                <span className="mr-2 whitespace-nowrap">{travel}</span>
+                {recordings[type] && <em>Recorded</em>}
               </small>
             </span>
             <span className="play">
