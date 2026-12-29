@@ -1,9 +1,9 @@
 "use client";
 import { useRef, useEffect, type MouseEvent } from "react";
 import { useStore } from "@/lib/store";
-import { specs, switches, Switch, Config, presets } from "@/lib/board";
+import { specs, Switch, Config, presets } from "@/lib/board";
 import { audioBus, strike } from "@/lib/audio";
-import { prepare, recordings } from "@/lib/recordings";
+import { offered, prepare, recordings } from "@/lib/recordings";
 import { Play, Volume2, VolumeX } from "lucide-react";
 export function Palette({ c }: { c: Config }) {
   return (
@@ -155,49 +155,42 @@ export function Switches({ compact = false }: { compact?: boolean }) {
   }, [selected]);
   return (
     <div ref={list} className={"switches " + (compact ? "compact" : "")}>
-      {(compact
-        ? [
-            ...switches.slice(9),
-            switches[3],
-            switches[4],
-            ...switches.slice(5, 9),
-            ...switches.slice(0, 3),
-          ]
-        : [switches[3], switches[5], switches[2]]
-      ).map((type) => {
-        const [color, force, sound, travel] = specs[type];
-        return (
-          <button
-            key={type}
-            aria-pressed={type === selected}
-            onClick={(e) => {
-              releaseFocus(e);
-              audition(type);
-            }}
-          >
-            <span className="part" style={{ color }}>
-              <i />
-              <i />
-              <i />
-              <i />
-              <b />
-            </span>
-            <span className="switchLabel">
-              <b>{type}</b>
-              <span>{sound}</span>
-              <small>
-                {force}
-                {travel && " · "}
-                <span className="mr-2 whitespace-nowrap">{travel}</span>
-                {recordings[type] && <em>Recorded</em>}
-              </small>
-            </span>
-            <span className="play">
-              <Play size={15} fill="currentColor" />
-            </span>
-          </button>
-        );
-      })}
+      {offered(selected)
+        .slice(compact ? 0 : -3)
+        .map((type) => {
+          const [color, force, sound, travel] = specs[type];
+          return (
+            <button
+              key={type}
+              aria-pressed={type === selected}
+              onClick={(e) => {
+                releaseFocus(e);
+                audition(type);
+              }}
+            >
+              <span className="part" style={{ color }}>
+                <i />
+                <i />
+                <i />
+                <i />
+                <b />
+              </span>
+              <span className="switchLabel">
+                <b>{type}</b>
+                <span>{sound}</span>
+                <small>
+                  {force}
+                  {travel && " · "}
+                  <span className="mr-2 whitespace-nowrap">{travel}</span>
+                  {recordings[type] && <em>Recorded</em>}
+                </small>
+              </span>
+              <span className="play">
+                <Play size={15} fill="currentColor" />
+              </span>
+            </button>
+          );
+        })}
     </div>
   );
 }

@@ -312,6 +312,7 @@ describe("CLACK 2", () => {
     // A link sent earlier must always open the same design.
     expect(readDesign("eyJzaXplIjoiNjAlIiwic2hlbGwiOiIjMTEyMjMzIn0")).toEqual({
       ...initial,
+      switch: "Creamy Yellow",
       size: "60%",
       shell: "#112233",
     });

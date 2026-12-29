@@ -78,10 +78,11 @@ test("configurator, audio, typing and gallery", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(() => {
-    const start = OscillatorNode.prototype.start;
-    OscillatorNode.prototype.start = function (time) {
-      document.body.dataset.audio = "yes";
-      return start.call(this, time);
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      // Longer than a second means a recording, not the synthesized noise.
+      if (this.buffer!.duration > 1) document.body.dataset.audio = "yes";
+      return start.apply(this, args);
     };
   });
   await page.goto("/");
@@ -105,7 +106,7 @@ test("configurator, audio, typing and gallery", async ({ page }) => {
   await board.click();
   await expect(page.locator(".colorField").first()).not.toHaveText(/Main keys/);
   await page.getByRole("button", { name: /Switches/ }).click();
-  await page.getByRole("button", { name: /Clicky/ }).click();
+  await page.getByRole("button", { name: /Topre Purple Hybrid/ }).click();
   await expect(page.locator("body")).toHaveAttribute("data-audio", "yes");
   await page.getByText("Exploded view").click();
   await expect(page.getByText("Acoustic foam")).toBeVisible();
@@ -248,7 +249,7 @@ test("audio output, simultaneous keypresses and muted playback", async ({
   await page.goto("/sound-lab");
   const keyboard = page.locator(".board canvas");
   await expect(keyboard).toBeVisible();
-  await page.getByRole("button", { name: /Tactile/ }).click();
+  await page.getByRole("button", { name: /Gateron Yellow/ }).click();
   await expect(page.locator("body")).toHaveAttribute("data-wave", "yes");
   await page.waitForTimeout(1600);
   const snap = async () => (await keyboard.screenshot()).toString("base64");
@@ -349,13 +350,15 @@ test("recorded switches load on demand and fall back to synthesis", async ({
   });
   await page.goto("/sound-lab");
   await expect(page.locator(".board canvas")).toBeVisible();
-  expect(files).toEqual([]);
+  // Only the switch in use is loaded.
+  const first = "/sounds/keychron-k10-linear.wav";
+  await expect.poll(() => files).toEqual([first]);
   await page.getByRole("button", { name: /EG Oreo/ }).click();
   await expect.poll(async () => (await counts()).recorded).toBe(2);
   await page.keyboard.press("Space");
   await expect.poll(async () => (await counts()).recorded).toBe(4);
   expect((await counts()).synth).toBe(0);
-  expect(files).toEqual(["/sounds/eg-oreo.wav"]);
+  expect(files).toEqual([first, "/sounds/eg-oreo.wav"]);
   await expect(page.getByText("Real recording.")).toBeVisible();
   await page.route("**/sounds/*.wav", (route) => route.abort());
   await page.getByRole("button", { name: /Topre Purple Hybrid/ }).click();
@@ -531,9 +534,39 @@ test("a phone that allows sound only after a touch plays the keys", async ({
   }).toPass({ timeout: 15000 });
   await page.goto("/typing-test");
   await page.locator(".typeBox").tap();
-  await page.keyboard.type("the sound", { delay: 90 });
+  await page.keyboard.type("the sound of small things", { delay: 90 });
   await expect.poll(async () => (await states()).length).toBeGreaterThan(20);
   // Nothing is queued while the sound is still locked.
   expect((await states()).every((s) => s === "running")).toBe(true);
   await context.close();
+});
+
+test("only recorded switches are offered and older builds keep theirs", async ({
+  page,
+}) => {
+  const list = page.getByLabel(/^Switches ·/),
+    names = () => list.locator("option").allTextContents();
+  await page.goto("/sound-lab");
+  await expect(list).toHaveValue("Keychron K10 Linear");
+  expect(await names()).toEqual(Object.keys(recordings));
+  // An untouched keyboard saved before the change gets the new first switch.
+  const open = async (c: object) => {
+    await page.evaluate(
+      (c) =>
+        localStorage.setItem(
+          "clack-v1",
+          JSON.stringify({ c, volume: 0.65, muted: false }),
+        ),
+      c,
+    );
+    await page.reload();
+  };
+  await open({ ...initial, switch: "Creamy Yellow" });
+  await expect(list).toHaveValue("Keychron K10 Linear");
+  await open({ ...initial, shell: "#123456", switch: "Oil King" });
+  await expect(list).toHaveValue("Oil King");
+  expect(await names()).toEqual(["Oil King", ...Object.keys(recordings)]);
+  await expect(page.locator(".simNote")).toContainText("Synthesized");
+  await list.selectOption("Rainy 75");
+  expect(await names()).toEqual(Object.keys(recordings));
 });

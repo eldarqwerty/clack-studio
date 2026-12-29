@@ -410,9 +410,8 @@ export default function Studio() {
                 change({
                   spaceInk: undefined,
                   ...d,
-                  ...(i >= 10
-                    ? {}
-                    : { size: c.size, tone: c.tone, switch: c.switch }),
+                  ...(i >= 10 ? {} : { size: c.size, tone: c.tone }),
+                  switch: c.switch,
                 });
                 select(undefined);
               }}

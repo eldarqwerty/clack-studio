@@ -541,7 +541,10 @@ export const presets = themes.map(
     }),
   }),
 );
-export const initial = presets[0].config;
+export const initial: Config = {
+  ...presets[0].config,
+  switch: "Keychron K10 Linear",
+};
 export function color(c: Config, k: Key) {
   return c.paint[k.code] ?? c[k.group];
 }

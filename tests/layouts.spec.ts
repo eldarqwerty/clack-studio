@@ -24,7 +24,7 @@ test("keyboard sizes, switch audition and local persistence", async ({
   await page.screenshot({ path: "test-results/full.png" });
   await page.getByRole("button", { name: /Switches/ }).click();
   await page.getByRole("button", { name: "Creamy", exact: true }).click();
-  await page.getByRole("button", { name: /Creamy Blue/ }).click();
+  await page.getByRole("button", { name: /EG Oreo/ }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByLabel("Build name").fill("Pudding 104");
   await page.getByRole("button", { name: "Save build", exact: true }).click();
@@ -34,9 +34,10 @@ test("keyboard sizes, switch audition and local persistence", async ({
   await expect(
     page.getByRole("button", { name: "Creamy", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
-  await expect(
-    page.getByRole("button", { name: /Creamy Blue/ }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /EG Oreo/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   // Observe the short-lived playing state even if a software frame takes
   // longer than the sample itself. The live control must be visible.
   const sample = page.getByRole("button", { name: /Play sample/ });
@@ -63,7 +64,7 @@ test("keyboard sizes, switch audition and local persistence", async ({
   );
   await expect(page.getByRole("button", { name: /Play sample/ })).toBeVisible();
   await page.getByLabel("Sample style").selectOption("Fast");
-  await page.getByLabel(/Switches · 14/).selectOption("Milky Yellow");
+  await page.getByLabel(/Switches · 5/).selectOption("Rainy 75");
   await page.getByRole("button", { name: /Play sample/ }).click();
   await page.waitForTimeout(400);
   await page.screenshot({ path: "test-results/lab.png" });

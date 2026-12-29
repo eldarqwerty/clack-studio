@@ -3,9 +3,10 @@ import Link from "next/link";
 import { Headphones } from "lucide-react";
 import { useRef, useEffect } from "react";
 import { TonePicker, TypingSample } from "@/components/Controls";
-import { switches, Switch } from "@/lib/board";
+import { Switch } from "@/lib/board";
 import { audition } from "@/components/Common";
 import { waveform } from "@/lib/audio";
+import { offered } from "@/lib/recordings";
 import { Volume, SoundNote, Switches } from "@/components/Common";
 import { useStore } from "@/lib/store";
 import Board from "@/components/Board";
@@ -68,7 +69,8 @@ function Wave() {
   );
 }
 export default function Sound() {
-  const c = useStore((s) => s.c);
+  const c = useStore((s) => s.c),
+    list = offered(c.switch);
   return (
     <main className="lab">
       <div className="instrument">
@@ -80,14 +82,14 @@ export default function Sound() {
         </Link>
         <TonePicker />
         <div className="between soundSelect">
-          <label htmlFor="switch-list">Switches · {switches.length}</label>
+          <label htmlFor="switch-list">Switches · {list.length}</label>
           <select
             id="switch-list"
             className="field"
             value={c.switch}
             onChange={(e) => audition(e.target.value as Switch)}
           >
-            {switches.map((name) => (
+            {list.map((name) => (
               <option key={name}>{name}</option>
             ))}
           </select>
