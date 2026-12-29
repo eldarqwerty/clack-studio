@@ -476,3 +476,64 @@ test("the theme switch is only in the header and is remembered", async ({
     }
   }
 });
+
+test("a phone that allows sound only after a touch plays the keys", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 412, height: 839 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    const starts: string[] = [];
+    Object.assign(window, { starts });
+    let touched = false;
+    for (const type of ["touchend", "click"])
+      addEventListener(
+        type,
+        () => {
+          touched = true;
+          setTimeout(() => (touched = false));
+        },
+        true,
+      );
+    const Native = AudioContext;
+    window.AudioContext = class extends Native {
+      constructor(options?: AudioContextOptions) {
+        super(options);
+        void this.suspend();
+      }
+      resume() {
+        return touched ? super.resume() : new Promise<void>(() => {});
+      }
+    };
+    for (const node of [AudioBufferSourceNode, OscillatorNode]) {
+      const start = node.prototype.start;
+      node.prototype.start = function (...args: number[]) {
+        starts.push(this.context.state);
+        return start.apply(this, args as [number?]);
+      };
+    }
+  });
+  const states = () =>
+    page.evaluate(() => (window as unknown as { starts: string[] }).starts);
+  await page.goto("/studio");
+  const canvas = page.locator(".stage canvas").first();
+  await expect(canvas).toBeVisible({ timeout: 20000 });
+  await page.waitForTimeout(1500);
+  const box = (await canvas.boundingBox())!;
+  await expect(async () => {
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(300);
+    expect((await states()).length).toBeGreaterThan(0);
+  }).toPass({ timeout: 15000 });
+  await page.goto("/typing-test");
+  await page.locator(".typeBox").tap();
+  await page.keyboard.type("the sound", { delay: 90 });
+  await expect.poll(async () => (await states()).length).toBeGreaterThan(20);
+  // Nothing is queued while the sound is still locked.
+  expect((await states()).every((s) => s === "running")).toBe(true);
+  await context.close();
+});

@@ -16,6 +16,8 @@ export function scope() {
 export function waveform() {
   return ctx ? wave : undefined;
 }
+// The key press that is waiting for the browser to allow sound.
+let waiting: (() => void) | undefined;
 let mix = { keyboard: 1, space: 1 };
 export function setMix(keyboard = 1, space = 1) {
   mix = { keyboard, space };
@@ -23,7 +25,17 @@ export function setMix(keyboard = 1, space = 1) {
 export function audioBus() {
   if (!window.AudioContext) return;
   if (!ctx) {
-    ctx = new AudioContext();
+    // iPhones mute web audio in silent mode unless the page plays media.
+    const { audioSession } = navigator as Navigator & {
+      audioSession?: { type: string };
+    };
+    if (audioSession) audioSession.type = "playback";
+    // Phones need a larger buffer, or dense typing crackles.
+    ctx = new AudioContext({
+      latencyHint: matchMedia("(pointer:coarse)").matches
+        ? "balanced"
+        : "interactive",
+    });
     out = ctx.createGain();
     analyser = ctx.createAnalyser();
     analyser.fftSize = 1024;
@@ -64,12 +76,28 @@ export function audioBus() {
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   }
   const a = ctx;
-  if (a.state === "suspended") void a.resume();
+  unlock();
   return { a, out };
+}
+// Phones allow sound only from the end of a touch, and stop it after a call or
+// in the background. Safari calls that state "interrupted".
+export function unlock() {
+  const a = ctx;
+  if (!a || a.state === "running") return;
+  a.resume().then(
+    () => {
+      if (a !== ctx) return;
+      const play = waiting;
+      waiting = undefined;
+      play?.();
+    },
+    () => {},
+  );
 }
 export function closeAudio() {
   const old = ctx;
   ctx = undefined;
+  waiting = undefined;
   if (old) void old.close();
 }
 export function strike(
@@ -84,6 +112,17 @@ export function strike(
   const bus = audioBus();
   if (!bus) return;
   const { a } = bus;
+  if (a.state !== "running") {
+    // Sounds started now would pile up and play all at once later. Keep only
+    // the latest press, and only while it still belongs to the touch.
+    if (release) return;
+    const pressed = performance.now();
+    waiting = () => {
+      if (a.state === "running" && performance.now() - pressed < 400)
+        strike(type, code, release, volume, tone, build);
+    };
+    return;
+  }
   const trim = mix.keyboard * (code === "Space" ? mix.space : 1);
   if (!trim) return;
   out.gain.setTargetAtTime(volume, a.currentTime, 0.003);

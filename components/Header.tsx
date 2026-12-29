@@ -21,7 +21,7 @@ import {
   clearKeys,
   editable,
 } from "@/lib/store";
-import { closeAudio } from "@/lib/audio";
+import { closeAudio, unlock } from "@/lib/audio";
 const links = [
   ["Studio", "/studio"],
   ["Sound Lab", "/sound-lab"],
@@ -95,11 +95,15 @@ export default function Header() {
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", clear);
+    window.addEventListener("touchend", unlock, true);
+    window.addEventListener("click", unlock, true);
     return () => {
       unsub();
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", clear);
+      window.removeEventListener("touchend", unlock, true);
+      window.removeEventListener("click", unlock, true);
     };
   }, []);
   useEffect(() => {
