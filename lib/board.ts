@@ -477,6 +477,27 @@ const themes = [
   ["Carbon Gold", "242424", "383739", "232225", "cc9344", "fbe4b0"],
   ["Sunset Orange", "b5422c", "ff9460", "fb6934", "ffe29b", "491f10"],
 ];
+// The sound of each theme, in the same order.
+const sounds: Switch[] = [
+  "Epomaker SK71",
+  "Gateron Brown",
+  "Topre Purple Hybrid",
+  "Gateron Yellow (modded)",
+  "Custom Keyboard",
+  "Cherry MX Red",
+  "Keychron K10 Linear",
+  "WS Brown",
+  "Cherry MX Blue",
+  "Cherry MX Black",
+  "Gateron Red",
+  "Rainy 75",
+  "Topre Purple Hybrid",
+  "Gateron Yellow (modded)",
+  "EG Oreo",
+  "Keychron K10 Linear",
+  "Varmilo Miya",
+  "Kailh Box Jade",
+];
 const editions: Partial<Config>[] = [
   {
     cap: "Crystal Clear",
@@ -487,7 +508,6 @@ const editions: Partial<Config>[] = [
     displayColor: "#72ddff",
     light: "Static",
     led: "#39bbff",
-    switch: "North Pole",
   },
   {
     size: "75%",
@@ -573,8 +593,7 @@ export const presets = themes.map(
       finish: finishes[i % 3],
       size: sizes[(i + 2) % 5],
       tone: "Stock",
-      // Official builds keep their original nine voices as the list grows.
-      switch: switches[(i + 3) % 9],
+      switch: sounds[i],
       light: "Off",
       led: "#ff5914",
       brightness: 0.65,
@@ -588,7 +607,6 @@ export const presets = themes.map(
 );
 export const initial: Config = {
   ...presets[0].config,
-  switch: "Epomaker SK71",
 };
 export function color(c: Config, k: Key) {
   return c.paint[k.code] ?? c[k.group];

@@ -201,27 +201,25 @@ describe("CLACK 2", () => {
           expect(plain.keys.length - board.keys.length).toBeLessThanOrEqual(3);
         }
   });
-  it("keeps the switches of official builds when the list grows", () => {
-    expect(presets.map((p) => p.config.switch)).toEqual([
+  it("gives every official build a real recording and uses them all", () => {
+    const used = [...official, ...presets].map((b) => b.config.switch);
+    expect(used).toHaveLength(30);
+    expect(new Set(used)).toEqual(new Set(Object.keys(recordings)));
+    expect(initial.switch).toBe("Epomaker SK71");
+    // Builds that people saved with the first nine sounds still open.
+    expect(switches.slice(0, 9)).toEqual([
+      "Linear",
+      "Tactile",
+      "Clicky",
       "Creamy Yellow",
       "Creamy Blue",
       "Oil King",
       "Milky Yellow",
       "Silent Red",
       "North Pole",
-      "Linear",
-      "Tactile",
-      "Clicky",
-      "Creamy Yellow",
-      "North Pole",
-      "Oil King",
-      "Milky Yellow",
-      "Silent Red",
-      "North Pole",
-      "Linear",
-      "Tactile",
-      "Clicky",
     ]);
+    for (const old of switches.slice(0, 9))
+      expect(configSchema.parse({ ...initial, switch: old }).switch).toBe(old);
   });
   const older = [
     "Topre Purple Hybrid",

@@ -1,6 +1,7 @@
 import { test, expect, APIRequestContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { configSchema, initial } from "../lib/board";
+import { configSchema, initial, type Config } from "../lib/board";
+import { recordings } from "../lib/recordings";
 import { designPath } from "../lib/link";
 import { dailyLimit, pageSize } from "../lib/gallery";
 import { official } from "../lib/official";
@@ -41,8 +42,17 @@ test("gallery pages, filters and rejects unknown queries", async ({
   expect(pages).toBeGreaterThan(1);
   for (const i of official.keys())
     expect(seen.has("official-" + (i + 1))).toBe(true);
+  // Every design by CLACK plays a real recording.
+  for (const skip of [0, pageSize, pageSize * 2]) {
+    const own: { items: { name: string; configuration: Config }[] } = await (
+      await request.get("/api/gallery?author=clack&skip=" + skip)
+    ).json();
+    expect(own.items.length).toBeGreaterThan(0);
+    for (const b of own.items)
+      expect(recordings[b.configuration.switch], b.name).toBeDefined();
+  }
   const filtered = await (
-    await request.get("/api/gallery?switch=North+Pole&q=tide")
+    await request.get("/api/gallery?switch=Cherry+MX+Red&q=tide")
   ).json();
   expect(filtered.items.map((b: { name: string }) => b.name)).toEqual([
     "Tide Pool",
@@ -312,6 +322,10 @@ test("an author page lists only the published builds of one person", async ({
   await expect(page.getByText("2 builds in the Gallery")).toBeVisible();
   // The official designs have a page too, longer than one screenful.
   await page.goto("/gallery");
+  // The old synthesized sounds are no longer among the filters.
+  await expect(
+    page.getByLabel("Filter switches").locator("option"),
+  ).toHaveCount(1 + Object.keys(recordings).length);
   await page.getByPlaceholder("Search builds").fill("Tide Pool");
   await expect(page.locator(".card")).toHaveCount(1);
   await page.getByRole("link", { name: "CLACK Official" }).click();
