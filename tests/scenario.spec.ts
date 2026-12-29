@@ -605,3 +605,56 @@ test("a phone on its side shows the board beside the text and settings", async (
     expect((await box(".settings")).height).toBeGreaterThan(80);
   }
 });
+
+test("a slow device still plays the first press", async ({ page }) => {
+  await page.addInitScript(() => {
+    const Native = AudioContext;
+    window.AudioContext = class extends Native {
+      allowed = false;
+      get state() {
+        return this.allowed ? super.state : "suspended";
+      }
+      async resume() {
+        await new Promise((done) => setTimeout(done, 1000));
+        this.allowed = true;
+        await super.resume();
+      }
+    };
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.buffer!.duration > 1 && this.context.state === "running")
+        document.body.dataset.audio = "yes";
+      return start.apply(this, args);
+    };
+  });
+  const loaded = page.waitForResponse("**/sounds/*.wav");
+  await page.goto("/sound-lab");
+  await (await loaded).finished();
+  await expect(page.locator(".board canvas")).toBeVisible();
+  await page.waitForTimeout(1500);
+  await page.keyboard.press("a");
+  await expect(page.locator("body")).toHaveAttribute("data-audio", "yes", {
+    timeout: 10000,
+  });
+});
+
+test("the waveform shows a recording that loads slowly", async ({ page }) => {
+  await page.addInitScript(() => {
+    const method = AnalyserNode.prototype.getByteTimeDomainData;
+    AnalyserNode.prototype.getByteTimeDomainData = function (samples) {
+      method.call(this, samples);
+      if (samples.some((sample) => Math.abs(sample - 128) > 1))
+        document.body.dataset.wave = "yes";
+    };
+  });
+  await page.route("**/rainy-75.wav", async (route) => {
+    await new Promise((done) => setTimeout(done, 3500));
+    await route.continue();
+  });
+  await page.goto("/sound-lab");
+  await expect(page.locator(".board canvas")).toBeVisible();
+  await page.getByRole("button", { name: /Rainy 75/ }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-wave", "yes", {
+    timeout: 12000,
+  });
+});

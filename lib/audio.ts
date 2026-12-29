@@ -114,11 +114,12 @@ export function strike(
   const { a } = bus;
   if (a.state !== "running") {
     // Sounds started now would pile up and play all at once later. Keep only
-    // the latest press, and only while it still belongs to the touch.
+    // the latest press, and drop it if the sound takes too long to start. A
+    // slow device can need more than a second.
     if (release) return;
     const pressed = performance.now();
     waiting = () => {
-      if (a.state === "running" && performance.now() - pressed < 400)
+      if (a.state === "running" && performance.now() - pressed < 2000)
         strike(type, code, release, volume, tone, build);
     };
     return;

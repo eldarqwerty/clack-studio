@@ -109,6 +109,8 @@ export function audition(type: Switch) {
   };
   const run = () => {
     play(false);
+    // The recording may have taken a while: wake the waveform again.
+    window.dispatchEvent(new Event("clack"));
     setTimeout(() => play(true), 118);
   };
   if (recordings[type]) void prepare(type).then(run);
