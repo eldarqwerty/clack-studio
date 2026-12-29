@@ -93,9 +93,9 @@ export function Volume() {
 export function releaseFocus(e: MouseEvent<HTMLButtonElement>) {
   if (e.detail) e.currentTarget.blur();
 }
-export function audition(type: Switch) {
+export function audition(type: Switch, merge = false) {
   const { muted, volume, change, c } = useStore.getState();
-  if (type !== c.switch) change({ switch: type });
+  if (type !== c.switch) change({ switch: type }, merge);
   if (muted || volume === 0) {
     useStore.getState().toast("Unmute to listen");
     return;

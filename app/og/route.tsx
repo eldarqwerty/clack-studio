@@ -12,7 +12,7 @@ import {
 } from "@/lib/board";
 import { engravingFor, hasIcon, winSquares } from "@/lib/legends";
 import { readDesign, readName } from "@/lib/link";
-import { published } from "@/lib/published";
+import { published, publishedBy } from "@/lib/published";
 const fonts = Promise.all(
   ([600, 700] as const).map(async (weight) => ({
     name: "Geist",
@@ -195,19 +195,24 @@ function Keyboard({ c }: { c: Config }) {
 export async function GET(req: Request) {
   const query = new URL(req.url).searchParams;
   const build = await published(query.get("build"));
+  const author = await publishedBy(query.get("author"));
   const design = readDesign(query.get("d"));
-  const c = build?.config ?? design ?? initial;
+  const c = build?.config ?? author?.latest.config ?? design ?? initial;
   const name = build
     ? build.name
-    : design
-      ? readName(query.get("n")) || "Shared keyboard"
-      : "Design your own keyboard";
-  const title = clean(name) || "Custom keyboard";
+    : author
+      ? author.name
+      : design
+        ? readName(query.get("n")) || "Shared keyboard"
+        : "Design your own keyboard";
+  const title = clean(name) || (author ? "CLACK author" : "Custom keyboard");
   const note = build
     ? `${c.size} keyboard by ${clean(build.author) || "a CLACK author"}`
-    : design
-      ? `${c.size} keyboard, ${c.switch} switches`
-      : "Build it in 3D, hear it, type on it";
+    : author
+      ? `${author.count === 1 ? "1 keyboard" : author.count + " keyboards"} made in CLACK`
+      : design
+        ? `${c.size} keyboard, ${c.switch} switches`
+        : "Build it in 3D, hear it, type on it";
   return new ImageResponse(
     <div
       style={{
@@ -274,9 +279,10 @@ export async function GET(req: Request) {
       fonts: await fonts,
       headers: {
         // A published build can be hidden or renamed, so it is kept briefly.
-        "Cache-Control": design
-          ? "public, max-age=86400, s-maxage=604800"
-          : "public, max-age=300, s-maxage=600",
+        "Cache-Control":
+          design && !build && !author
+            ? "public, max-age=86400, s-maxage=604800"
+            : "public, max-age=300, s-maxage=600",
       },
     },
   );

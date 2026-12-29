@@ -18,9 +18,10 @@ const taken = "Please choose another name";
 const author = name.refine((v) => !/^clack\b/i.test(v), {
   message: taken,
 });
+const secret = z.string().min(8).max(128);
 const login = z.object({
   email: z.email().max(254).toLowerCase(),
-  password: z.string().min(8).max(128),
+  password: secret,
 });
 const build = z
   .object({
@@ -45,6 +46,7 @@ const listing = z.object({
   sort: z.enum(sorts).default("Newest"),
   view: z.enum(views).default("published"),
   skip: z.coerce.number().int().min(0).max(20000).default(0),
+  author: z.string().max(64).optional(),
 });
 const postgres = !!process.env.DATABASE_URL?.startsWith("postgres");
 // Administrators are listed in ADMIN_EMAILS, separated by commas.
@@ -74,6 +76,15 @@ const error = (message: string, status = 400) =>
   json({ error: message }, { status });
 const missing = () => error("Build unavailable", 404);
 const attempts = new Map<string, { count: number; end: number }>();
+function tooMany(id: string) {
+  const now = Date.now();
+  for (const [key, record] of attempts)
+    if (record.end < now) attempts.delete(key);
+  const rec = attempts.get(id) || { count: 0, end: now + 60000 };
+  attempts.set(id, rec);
+  return ++rec.count > 10;
+}
+const slowDown = () => error("Please wait a minute before trying again", 429);
 async function handle(
   req: NextRequest,
   { params }: { params: Promise<{ path: string[] }> },
@@ -90,6 +101,8 @@ async function handle(
     const trusted =
       process.env.APP_ORIGIN ||
       (process.env.VERCEL ? "https://" + req.headers.get("host") : "");
+    const secure =
+      trusted.startsWith("https://") || req.nextUrl.protocol === "https:";
     if (
       !get &&
       (trusted
@@ -112,13 +125,7 @@ async function handle(
     if (path.length > 3) return missing();
     if (post && !id && (area === "login" || area === "register")) {
       const { email, password } = login.parse(body);
-      const now = Date.now();
-      for (const [key, record] of attempts)
-        if (record.end < now) attempts.delete(key);
-      const rec = attempts.get(email) || { count: 0, end: now + 60000 };
-      attempts.set(email, rec);
-      if (++rec.count > 10)
-        return error("Please wait a minute before trying again", 429);
+      if (tooMany(email)) return slowDown();
       let user = await db.user.findUnique({ where: { email } });
       if (area === "register") {
         // Otherwise a stranger could claim an administrator address first.
@@ -137,10 +144,7 @@ async function handle(
         !user
       )
         return error("Incorrect email or password", 401);
-      await signIn(
-        user.id,
-        trusted.startsWith("https://") || req.nextUrl.protocol === "https:",
-      );
+      await signIn(user.id, secure);
       return json({
         id: user.id,
         email: user.email,
@@ -177,6 +181,7 @@ async function handle(
       likes: b._count.likes,
       hidden: !!b.hiddenAt,
       mine: b.userId === user?.id,
+      author: b.userId,
       hiddenAt: undefined,
       _count: undefined,
       userId: undefined,
@@ -199,6 +204,7 @@ async function handle(
       const rows = await db.keyboardBuild.findMany({
         where: {
           isPublic: true,
+          userId: query.author,
           hiddenAt: query.view === "hidden" ? { not: null } : null,
           ...(query.view === "reported" && {
             reports: { some: { resolved: false } },
@@ -262,6 +268,32 @@ async function handle(
       await db.user.update({ where: { id: userId }, data: { name } });
       return json({ user: { ...user, name } });
     }
+    if (area === "me" && id === "password" && !action && post) {
+      const { current, password } = z
+        .object({ current: z.string().max(128), password: secret })
+        .strict()
+        .parse(body);
+      if (tooMany("password " + userId)) return slowDown();
+      const { passwordHash } = await db.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: { passwordHash: true },
+      });
+      // Not 401: the session itself is fine.
+      if (!(await verify(current, passwordHash)))
+        return error("The current password is incorrect", 403);
+      if (current === password)
+        return error("The new password must be different");
+      // A stolen session must not outlive the old password.
+      await db.$transaction([
+        db.user.update({
+          where: { id: userId },
+          data: { passwordHash: await hash(password) },
+        }),
+        db.session.deleteMany({ where: { userId } }),
+      ]);
+      await signIn(userId, secure);
+      return json({ ok: true });
+    }
     // The first publication sets the place in the Gallery, so publishing the
     // same build again does not move it to the top.
     async function publication(now?: {
@@ -315,6 +347,9 @@ async function handle(
           return json({
             ...paginate(rows, skip, readable),
             total: await db.keyboardBuild.count({ where: { userId } }),
+            published: await db.keyboardBuild.count({
+              where: { userId, isPublic: true, hiddenAt: null },
+            }),
           });
         }
         if (post) {

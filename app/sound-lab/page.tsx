@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { Headphones } from "lucide-react";
-import { useRef, useEffect } from "react";
+import { useRef, useEffect, useState } from "react";
+import { Compare } from "@/components/Compare";
 import { TonePicker, TypingSample } from "@/components/Controls";
 import { Switch } from "@/lib/board";
 import { audition } from "@/components/Common";
@@ -71,6 +72,7 @@ function Wave() {
 export default function Sound() {
   const c = useStore((s) => s.c),
     list = offered(c.switch);
+  const [comparing, compare] = useState(false);
   return (
     <main className="lab">
       <div className="instrument">
@@ -81,6 +83,7 @@ export default function Sound() {
           <Headphones size={16} /> Keyboard ASMR ↗
         </Link>
         <TonePicker />
+        <Compare on={comparing} toggle={compare} />
         <div className="between soundSelect">
           <label htmlFor="switch-list">Switches · {list.length}</label>
           <select
@@ -112,7 +115,7 @@ export default function Sound() {
               <br />
               {c.size} / {c.tone.toUpperCase()}
             </small>
-            <TypingSample />
+            <TypingSample comparing={comparing} />
           </div>
           <Wave />
         </div>

@@ -47,18 +47,22 @@ export async function saveBuild(
 export async function listBuilds(atLeast = 1) {
   if (!useStore.getState().user) {
     const items = localList<Build>("builds");
-    return { items, total: items.length };
+    return { items, total: items.length, published: 0 };
   }
   const items: Build[] = [];
   let next: number | null = 0,
-    total = 0;
+    total = 0,
+    published = 0;
   while (next !== null && items.length < atLeast) {
-    const page: Page & { total: number } = await api("builds?skip=" + next);
+    const page: Page & { total: number; published: number } = await api(
+      "builds?skip=" + next,
+    );
     items.push(...page.items);
     next = page.next;
     total = page.total;
+    published = page.published;
   }
-  return { items, total };
+  return { items, total, published };
 }
 // Copies the builds made before signing in to the account. Each one leaves the
 // browser only after the server has accepted it.
@@ -119,4 +123,13 @@ export function readShare() {
     useStore.getState().toast("Invalid design link");
   }
   history.replaceState(null, "", location.pathname);
+}
+export async function copyLink(link: string) {
+  const { toast } = useStore.getState();
+  try {
+    await navigator.clipboard.writeText(link);
+    toast("Link copied");
+  } catch {
+    toast("Unable to copy the link");
+  }
 }

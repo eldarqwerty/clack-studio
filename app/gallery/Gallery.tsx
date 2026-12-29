@@ -8,7 +8,7 @@ import { grouped, recordings } from "@/lib/recordings";
 import { GalleryView, Page, pageSize, reasons } from "@/lib/gallery";
 import { official } from "@/lib/official";
 import { useStore, api } from "@/lib/store";
-import { share } from "@/lib/library";
+import { copyLink, share } from "@/lib/library";
 import { Author, Card } from "@/components/Card";
 import Board from "@/components/Board";
 import { Modal } from "@/components/Modal";
@@ -29,7 +29,12 @@ function bundled(): Build[] {
     likes: 0,
   }));
 }
-export default function Gallery() {
+// The same list is the page of one author when it gets one.
+export default function Gallery({
+  author,
+}: {
+  author?: { id: string; name: string; count: number };
+}) {
   const [items, list] = useState<Build[]>([]),
     [next, more] = useState<number | null>(null),
     [active, set] = useState<Build>(),
@@ -45,6 +50,7 @@ export default function Gallery() {
   const { user, load, toast } = useStore(),
     router = useRouter();
   const request = useRef(0);
+  const authorId = author?.id ?? "";
   useEffect(() => {
     const wait = setTimeout(() => submit(q.trim()), 250);
     return () => clearTimeout(wait);
@@ -63,6 +69,7 @@ export default function Gallery() {
               sort,
               view,
               skip: String(skip),
+              author: authorId,
             }),
         );
         if (turn !== request.current) return;
@@ -78,7 +85,7 @@ export default function Gallery() {
         if (turn === request.current) loading(false);
       }
     },
-    [query, filter, sort, view],
+    [query, filter, sort, view, authorId],
   );
   const account = user?.id;
   useEffect(() => {
@@ -158,17 +165,10 @@ export default function Gallery() {
       toast((err as Error).message);
     }
   }
-  async function copyLink(b: Build) {
-    const link = cloud
+  const linkTo = (b: Build) =>
+    cloud
       ? location.origin + "/gallery?build=" + encodeURIComponent(b.id)
       : share(b.configuration, b.name);
-    try {
-      await navigator.clipboard.writeText(link);
-      toast("Link copied");
-    } catch {
-      toast("Unable to copy the link");
-    }
-  }
   function close() {
     set(undefined);
     report(false);
@@ -187,68 +187,98 @@ export default function Gallery() {
   return (
     <main className="page gallery">
       <div className="galleryTitle">
-        <h2>
-          Gallery<span>.</span>
-        </h2>
-        <div className="filters">
-          <label className="field">
-            <Search size={17} />
-            <input
-              type="search"
-              placeholder="Search builds"
-              maxLength={60}
-              value={q}
-              onChange={(e) => search(e.target.value)}
-            />
-          </label>
-          {user?.admin && (
+        {author ? (
+          <div className="authorHead">
+            <h2>
+              {author.name}
+              <span>.</span>
+            </h2>
+            <p className="authorNote">
+              {author.count === 1 ? "1 build" : author.count + " builds"} in the
+              Gallery
+            </p>
+          </div>
+        ) : (
+          <h2>
+            Gallery<span>.</span>
+          </h2>
+        )}
+        {author && (
+          <button
+            className="btn small outline"
+            onClick={() => copyLink(location.origin + "/author/" + author.id)}
+          >
+            Copy link <Link2 size={17} />
+          </button>
+        )}
+        {(!author || author.count > pageSize) && (
+          <div className="filters">
+            <label className="field">
+              <Search size={17} />
+              <input
+                type="search"
+                placeholder="Search builds"
+                maxLength={60}
+                value={q}
+                onChange={(e) => search(e.target.value)}
+              />
+            </label>
+            {user?.admin && !author && (
+              <select
+                className="field"
+                aria-label="Moderation"
+                value={view}
+                onChange={(e) => show(e.target.value as GalleryView)}
+              >
+                <option value="published">Published</option>
+                <option value="reported">Reported</option>
+                <option value="hidden">Hidden</option>
+              </select>
+            )}
             <select
               className="field"
-              aria-label="Moderation"
-              value={view}
-              onChange={(e) => show(e.target.value as GalleryView)}
+              aria-label="Filter switches"
+              value={filter}
+              onChange={(e) => choose(e.target.value)}
             >
-              <option value="published">Published</option>
-              <option value="reported">Reported</option>
-              <option value="hidden">Hidden</option>
+              <option value="">All switches</option>
+              {[
+                ...grouped,
+                [
+                  "Synthesized",
+                  switches.filter((s) => !recordings[s]),
+                ] as const,
+              ].map(([label, list]) => (
+                <optgroup label={label} key={label}>
+                  {list.map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </optgroup>
+              ))}
             </select>
-          )}
-          <select
-            className="field"
-            aria-label="Filter switches"
-            value={filter}
-            onChange={(e) => choose(e.target.value)}
-          >
-            <option value="">All switches</option>
-            {[
-              ...grouped,
-              ["Synthesized", switches.filter((s) => !recordings[s])] as const,
-            ].map(([label, list]) => (
-              <optgroup label={label} key={label}>
-                {list.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-          <select
-            className="field"
-            aria-label="Sort"
-            value={sort}
-            onChange={(e) => order(e.target.value)}
-          >
-            <option>Newest</option>
-            {cloud ? (
-              <option>Popular</option>
-            ) : (
-              <option>Favorites first</option>
-            )}
-          </select>
-        </div>
+            <select
+              className="field"
+              aria-label="Sort"
+              value={sort}
+              onChange={(e) => order(e.target.value)}
+            >
+              <option>Newest</option>
+              {cloud ? (
+                <option>Popular</option>
+              ) : (
+                <option>Favorites first</option>
+              )}
+            </select>
+          </div>
+        )}
       </div>
       <section className="gridBuilds" aria-busy={pending}>
         {visible.map((b) => (
-          <Card key={b.id} b={b} open={() => set(b)}>
+          <Card
+            key={b.id}
+            b={author ? { ...b, author: undefined } : b}
+            open={() => set(b)}
+          >
             {likeButton(b)}
           </Card>
         ))}
@@ -292,7 +322,10 @@ export default function Gallery() {
           <div className="between flex-wrap gap-3">
             <div>
               <h4>
-                <Author user={selected.user} />
+                <Author
+                  user={selected.user}
+                  id={author ? undefined : selected.author}
+                />
               </h4>
               <small>
                 {selected.configuration.switch} /{" "}
@@ -303,7 +336,7 @@ export default function Gallery() {
             {selected.isPublic && !selected.hidden && (
               <button
                 className="btn outline"
-                onClick={() => copyLink(selected)}
+                onClick={() => copyLink(linkTo(selected))}
               >
                 Copy link <Link2 size={17} />
               </button>
