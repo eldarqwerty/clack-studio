@@ -1,5 +1,5 @@
 import type { Finish, Plate, Switch, Tone } from "./board";
-import { takeFor } from "./recordings";
+import { arriving, prepare, takeFor } from "./recordings";
 let ctx: AudioContext | undefined,
   out: GainNode,
   analyser: AnalyserNode,
@@ -16,6 +16,8 @@ export function scope() {
 export function waveform() {
   return ctx ? wave : undefined;
 }
+// The latest key press that is waiting for its recording to arrive.
+let early = 0;
 // The key press that is waiting for the browser to allow sound.
 let waiting: (() => void) | undefined;
 let mix = { keyboard: 1, space: 1 };
@@ -66,7 +68,24 @@ export function audioBus() {
       .connect(chassis[2])
       .connect(out);
     out.connect(wave);
-    out.connect(analyser).connect(limiter).connect(ctx.destination);
+    // A bright tone on a metal case can still peak above full scale, which
+    // crackles. Round those peaks off and leave everything below 0.75 alone.
+    const half = ctx.createGain(),
+      ceiling = ctx.createWaveShaper();
+    half.gain.value = 0.5;
+    ceiling.curve = Float32Array.from({ length: 4097 }, (_, i) => {
+      const x = i / 1024 - 2,
+        over = Math.abs(x) - 0.75;
+      return over > 0
+        ? Math.sign(x) * (0.75 + 0.25 * Math.tanh(over / 0.25))
+        : x;
+    });
+    out
+      .connect(analyser)
+      .connect(limiter)
+      .connect(half)
+      .connect(ceiling)
+      .connect(ctx.destination);
     noise = ctx.createBuffer(
       1,
       Math.floor(ctx.sampleRate * 0.12),
@@ -133,6 +152,18 @@ export function strike(
   });
   const take = takeFor(type, code, release);
   if (take === null) return;
+  if (!take && arriving(type)) {
+    // The recording is better than a stand-in, so wait for it. A press that
+    // would come noticeably late is dropped.
+    if (release) return;
+    const pressed = performance.now(),
+      turn = ++early;
+    void prepare(type).then(() => {
+      if (turn === early && performance.now() - pressed < 300)
+        strike(type, code, release, volume, tone, build);
+    });
+    return;
+  }
   if (take) {
     const source = a.createBufferSource(),
       shelf = a.createBiquadFilter(),
@@ -140,11 +171,11 @@ export function strike(
     source.buffer = take.buffer;
     // Tones tune the recording gently. Stock plays it as recorded.
     source.playbackRate.value =
-      (1 + (pitch - 1) * 0.4) * (0.985 + Math.random() * 0.03);
+      take.speed * (1 + (pitch - 1) * 0.4) * (0.985 + Math.random() * 0.03);
     shelf.type = "highshelf";
     shelf.frequency.value = 1800;
     shelf.gain.value = 20 * Math.log10(edge * attack);
-    v.gain.value = trim * loudness * (0.94 + Math.random() * 0.12);
+    v.gain.value = take.gain * trim * loudness * (0.94 + Math.random() * 0.12);
     source.connect(shelf).connect(v).connect(board);
     source.start(0, take.offset, take.duration);
     return;
@@ -267,6 +298,16 @@ const voices: Record<Switch, number[]> = {
   "Keychron K10 Linear": [262, 1420, 0, 0, 0.95, 0.95],
   "Gateron Yellow (modded)": [226, 1120, 0, 0, 0.9, 0.95],
   "Rainy 75": [196, 940, 0, 0, 1.15, 0.95],
+  "Epomaker SK71": [232, 980, 0, 0, 1.05, 0.95],
+  "Gateron Red": [270, 1400, 0, 0, 0.92, 0.95],
+  "Cherry MX Black": [300, 1720, 0, 0, 0.86, 0.95],
+  "Cherry MX Red": [285, 1560, 0, 0, 0.9, 0.95],
+  "Gateron Brown": [220, 900, 0.5, 0, 0.95, 0.95],
+  "WS Brown": [290, 1500, 0.7, 0, 0.85, 0.95],
+  "Varmilo Miya": [250, 1240, 0.6, 0, 0.95, 0.95],
+  "Cherry MX Blue": [360, 2300, 0, 1, 0.82, 0.92],
+  "Kailh Box Jade": [370, 2450, 0, 1.15, 0.8, 0.92],
+  "Custom Keyboard": [260, 1180, 0, 0, 0.6, 0.85],
 };
 // Tuning can be applied independently to every switch.
 const profiles: Record<Tone, number[]> = {

@@ -78,8 +78,8 @@ export function currentWpm() {
   return taps.length * 2;
 }
 export function keyDown(code: string) {
-  if (!boardFor(useStore.getState().c.size).codes.has(code) || held.has(code))
-    return;
+  const design = useStore.getState().c;
+  if (!boardFor(design.size, design).codes.has(code) || held.has(code)) return;
   currentWpm();
   taps.push(performance.now());
   held.add(code);

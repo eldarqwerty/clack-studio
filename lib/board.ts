@@ -73,7 +73,11 @@ export const layoutNames = {
   "80%": "Tenkeyless",
   "100%": "Full size + numpad",
 };
-function layout(size: Size) {
+type Gear = { knob?: boolean; lcd?: boolean };
+type Slot = { x: number; z: number; w: number; h: number };
+// The knob and the display take places inside the usual case, as on real
+// keyboards. A few navigation keys make room for them on small layouts.
+function layout(size: Size, { knob = false, lcd = false }: Gear = {}) {
   const compact = size === "65%" || size === "75%";
   const tkl = size === "80%" || size === "100%";
   const fn = tkl || size === "75%";
@@ -81,6 +85,12 @@ function layout(size: Size) {
   const top = fn ? (tkl ? 1.5 : 1.25) : 0;
   const depth = top + 5;
   const keys: Key[] = [];
+  const slot = (x: number, z: number, w = 1, h = 1): Slot => ({
+    x: x + (w - width) / 2,
+    z: z + (h - depth) / 2,
+    w,
+    h,
+  });
   function put(x: number, z: number, entry: Entry, h = 1) {
     const [code, label, w = 1, group = w > 1 ? "mods" : "main"] = entry;
     keys.push({
@@ -108,6 +118,11 @@ function layout(size: Size) {
         ["Fn", "Fn", 1, "accent"],
         ["ControlRight", "Ctrl", 1, "mods"],
       );
+    // The smallest layout has no spare column, so wide keys get shorter.
+    if (size === "60%" && knob && !row)
+      items[items.length - 1] = ["Backspace", "Bksp", 1, "mods"];
+    if (size === "60%" && lcd && row === 3)
+      items[items.length - 1] = ["ShiftRight", "Shift", 1.75];
     let pos = 0;
     for (const item of items) {
       put(pos, top + row, item);
@@ -126,7 +141,7 @@ function layout(size: Size) {
         cluster % 2 ? "mods" : "main",
       ]);
     }
-    if (compact) put(15.25, 0, ["Delete", "Del", 1, "accent"]);
+    if (compact) put(knob ? 14.25 : 15.25, 0, ["Delete", "Del", 1, "accent"]);
   }
   if (compact || tkl) {
     const left = tkl ? 15.5 : 13.25;
@@ -136,19 +151,20 @@ function layout(size: Size) {
     );
   }
   if (compact) {
+    const first = knob && !fn ? 1 : 0;
     [
       mod(fn ? "Home" : "Delete", fn ? "Home" : "Del"),
       mod("PageUp", "PgUp"),
       mod("PageDown", "PgDn"),
       mod("End"),
-    ].forEach((k, i) => put(15.25, top + i, k));
+    ]
+      .slice(0, (lcd ? 2 : 4) - first)
+      .forEach((k, i) => put(15.25, top + first + i, k));
   }
   if (tkl) {
-    [
-      mod("PrintScreen", "PrtSc"),
-      mod("ScrollLock", "ScrLk"),
-      mod("Pause"),
-    ].forEach((k, i) => put(15.5 + i, 0, k));
+    [mod("PrintScreen", "PrtSc"), mod("ScrollLock", "ScrLk"), mod("Pause")]
+      .slice(0, knob && size === "80%" ? 2 : 3)
+      .forEach((k, i) => put(15.5 + i, 0, k));
     [
       mod("Insert", "Ins"),
       mod("Home"),
@@ -173,14 +189,31 @@ function layout(size: Size) {
     put(19, top + 4, ["Numpad0", "0", 2, "main"]);
     put(21, top + 4, ["NumpadDecimal", "."]);
   }
-  return { width, depth, keys, codes: new Set(keys.map((k) => k.code)) };
+  const display = {
+    "60%": slot(14, 3),
+    "65%": slot(15.25, 2, 1, 2),
+    "75%": slot(15.25, top + 2, 1, 2),
+    "80%": slot(15.5, top + 2, 3),
+    "100%": slot(19, 0, knob ? 3 : 4),
+  }[size];
+  return {
+    width,
+    depth,
+    keys,
+    codes: new Set(keys.map((k) => k.code)),
+    knob: knob ? slot(width - 1, 0) : undefined,
+    lcd: lcd ? display : undefined,
+  };
 }
-const layouts = Object.fromEntries(
-  sizes.map((size) => [size, layout(size)]),
-) as Record<Size, ReturnType<typeof layout>>;
-export const boardFor = (size: Size = "60%") => layouts[size];
+const layouts = new Map<string, ReturnType<typeof layout>>();
+export function boardFor(size: Size = "60%", { knob, lcd }: Gear = {}) {
+  const id = size + !!knob + !!lcd,
+    found = layouts.get(id) ?? layout(size, { knob, lcd });
+  layouts.set(id, found);
+  return found;
+}
 export const codes = new Set(
-  sizes.flatMap((size) => layouts[size].keys.map((k) => k.code)),
+  sizes.flatMap((size) => boardFor(size).keys.map((k) => k.code)),
 );
 export const switches = [
   "Linear",
@@ -197,6 +230,16 @@ export const switches = [
   "Keychron K10 Linear",
   "Gateron Yellow (modded)",
   "Rainy 75",
+  "Epomaker SK71",
+  "Gateron Red",
+  "Cherry MX Black",
+  "Cherry MX Red",
+  "Gateron Brown",
+  "WS Brown",
+  "Varmilo Miya",
+  "Cherry MX Blue",
+  "Kailh Box Jade",
+  "Custom Keyboard",
 ] as const;
 export type Switch = (typeof switches)[number];
 export const tones = [
@@ -208,8 +251,8 @@ export const tones = [
   "Muted",
 ] as const;
 export type Tone = (typeof tones)[number];
-// Color, force, sound and travel. Travel is empty when the author of a
-// recording did not state the switch.
+// Color, force or mechanism, model and travel. A value is empty when it is
+// already in the category or the author of the recording did not state it.
 export const specs: Record<Switch, [string, string, string, string]> = {
   Linear: ["#e34129", "45 gf", "Deep & smooth", "4.0 mm"],
   Tactile: ["#a16645", "55 gf", "Warm & rounded", "4.0 mm"],
@@ -220,26 +263,21 @@ export const specs: Record<Switch, [string, string, string, string]> = {
   "Milky Yellow": ["#ede198", "50 gf", "Gateron KS-3 Pro · linear", "4.0 mm"],
   "Silent Red": ["#e2777b", "45 cN", "Cherry MX2A · linear", "3.7 mm"],
   "North Pole": ["#c2dbd5", "50 gf", "Gateron Yellow · linear", "3.8 mm"],
-  "Topre Purple Hybrid": [
-    "#8d78b5",
-    "Rubber dome",
-    "Topre · PBT keycaps",
-    "4.0 mm",
-  ],
-  "EG Oreo": ["#d8d6d2", "45 gf", "Everglide · tactile", "4.0 mm"],
-  "Keychron K10 Linear": [
-    "#b8452f",
-    "Switch not named",
-    "Whole keyboard · linear",
-    "",
-  ],
-  "Gateron Yellow (modded)": [
-    "#e3b21f",
-    "Wax, Krytox 205g0",
-    "Technics keyboard",
-    "",
-  ],
-  "Rainy 75": ["#8aa0b4", "Switch not named", "Whole keyboard", ""],
+  "Topre Purple Hybrid": ["#8d78b5", "Rubber dome", "PBT keycaps", "4.0 mm"],
+  "EG Oreo": ["#d8d6d2", "45 gf", "Everglide", "4.0 mm"],
+  "Keychron K10 Linear": ["#b8452f", "Linear", "Whole keyboard", ""],
+  "Gateron Yellow (modded)": ["#e3b21f", "Lubed", "Technics keyboard", ""],
+  "Rainy 75": ["#8aa0b4", "", "Whole keyboard", ""],
+  "Epomaker SK71": ["#d8b9a4", "", "Modded keyboard", ""],
+  "Gateron Red": ["#cf3a30", "Linear", "GMMK TKL", ""],
+  "Cherry MX Black": ["#38383b", "Linear", "ABS keycaps", ""],
+  "Cherry MX Red": ["#c22f2b", "Linear", "ABS keycaps", ""],
+  "Gateron Brown": ["#7d5338", "", "NuPhy Air 75", ""],
+  "WS Brown": ["#8f6242", "", "ikki68 Aurora", ""],
+  "Varmilo Miya": ["#9a7156", "Brown switches", "Whole keyboard", ""],
+  "Cherry MX Blue": ["#2f79bd", "", "PBT keycaps", ""],
+  "Kailh Box Jade": ["#54a893", "", "Whole keyboard", ""],
+  "Custom Keyboard": ["#9b9b97", "", "Whole keyboard", ""],
 };
 export const finishes = [
   "Matte Plastic",
@@ -336,6 +374,13 @@ export const metals = [
   "Orange",
   "Brushed Aluminum",
 ] as const;
+export const metalColors: Record<(typeof metals)[number], string> = {
+  Silver: "#dadfe3",
+  Black: "#343438",
+  Gold: "#ffc25a",
+  Orange: "#ff611a",
+  "Brushed Aluminum": "#a4a5a4",
+};
 const artwork = z.object({
   src: z
     .string()
@@ -543,7 +588,7 @@ export const presets = themes.map(
 );
 export const initial: Config = {
   ...presets[0].config,
-  switch: "Keychron K10 Linear",
+  switch: "Epomaker SK71",
 };
 export function color(c: Config, k: Key) {
   return c.paint[k.code] ?? c[k.group];

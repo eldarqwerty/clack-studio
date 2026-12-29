@@ -89,12 +89,12 @@ test("Studio renders glass, hardware, engraving and optimized image uploads", as
       const state = () =>
         page.evaluate(() => JSON.parse(localStorage.getItem("clack-v1")!));
       const volume = (await state()).volume;
-      await page.mouse.move(888, 419);
+      await page.mouse.move(881, 336);
       await page.mouse.wheel(0, 80);
       await expect
         .poll(async () => (await state()).volume)
         .toBeLessThan(volume);
-      await page.mouse.click(888, 419);
+      await page.mouse.click(881, 336);
       await expect.poll(async () => (await state()).muted).toBe(true);
     }
     await expect(page.locator(".board canvas")).toBeVisible();

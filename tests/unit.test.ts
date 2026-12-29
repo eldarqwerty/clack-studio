@@ -14,7 +14,7 @@ import {
   plates,
   qualities,
 } from "../lib/board";
-import { pack, sets } from "../scripts/sounds";
+import { energy, pack, sets, target } from "../scripts/sounds";
 import { designPath, pack as packLink, readDesign, unpack } from "../lib/link";
 describe("ANSI layout", () => {
   const keys = boardFor("60%").keys;
@@ -101,7 +101,13 @@ describe("typing metrics", () => {
 
 import { patterns, step, settings, defaultSession } from "../lib/session";
 import { readFileSync } from "node:fs";
-import { groupFor, recordings } from "../lib/recordings";
+import {
+  categories,
+  groupFor,
+  grouped,
+  offered,
+  recordings,
+} from "../lib/recordings";
 import { official } from "../lib/official";
 import { materialTone } from "../lib/audio";
 import { engravingFor, hasIcon, winSquares } from "../lib/legends";
@@ -150,6 +156,51 @@ describe("CLACK 2", () => {
     expect(d.x + d.side).toBeCloseTo(60);
     expect(d.y + d.side).toBeCloseTo(70);
   });
+  it("fits the knob and display inside the usual case", () => {
+    for (const size of sizes)
+      for (const knob of [false, true])
+        for (const lcd of [false, true]) {
+          const plain = boardFor(size),
+            board = boardFor(size, { knob, lcd }),
+            name = size + (knob ? " knob" : "") + (lcd ? " display" : "");
+          expect([board.width, board.depth]).toEqual([
+            plain.width,
+            plain.depth,
+          ]);
+          expect(!!board.knob, name).toBe(knob);
+          expect(!!board.lcd, name).toBe(lcd);
+          if (board.knob)
+            expect([board.knob.x + 0.5, board.knob.z - 0.5]).toEqual([
+              board.width / 2,
+              -board.depth / 2,
+            ]);
+          const parts = [
+            ...board.keys,
+            ...[board.knob, board.lcd].filter((p) => !!p),
+          ];
+          parts.forEach((a, i) => {
+            expect(Math.abs(a.x) + a.w / 2).toBeLessThan(
+              board.width / 2 + 0.001,
+            );
+            expect(Math.abs(a.z) + a.h / 2).toBeLessThan(
+              board.depth / 2 + 0.001,
+            );
+            for (const b of parts.slice(i + 1))
+              expect(
+                Math.abs(a.x - b.x) >= (a.w + b.w) / 2 - 0.001 ||
+                  Math.abs(a.z - b.z) >= (a.h + b.h) / 2 - 0.001,
+                name,
+              ).toBe(true);
+          });
+          // Only navigation keys give way. Typing and Win keys always stay.
+          for (const code of plain.codes)
+            if (!board.codes.has(code))
+              expect(["End", "PageDown", "PageUp", "Pause"], name).toContain(
+                code,
+              );
+          expect(plain.keys.length - board.keys.length).toBeLessThanOrEqual(3);
+        }
+  });
   it("keeps the switches of official builds when the list grows", () => {
     expect(presets.map((p) => p.config.switch)).toEqual([
       "Creamy Yellow",
@@ -172,6 +223,13 @@ describe("CLACK 2", () => {
       "Clicky",
     ]);
   });
+  const older = [
+    "Topre Purple Hybrid",
+    "EG Oreo",
+    "Keychron K10 Linear",
+    "Gateron Yellow (modded)",
+    "Rainy 75",
+  ];
   it("packs distinct press and release takes inside each recording", () => {
     for (const [name, r] of Object.entries(recordings)) {
       expect(switches).toContain(name);
@@ -182,33 +240,46 @@ describe("CLACK 2", () => {
       expect(r.key.length).toBeGreaterThanOrEqual(
         ["Topre Purple Hybrid", "EG Oreo"].includes(name) ? 7 : 5,
       );
-      expect(r.big.length).toBeGreaterThanOrEqual(3);
-      expect(r.space.length).toBeGreaterThanOrEqual(1);
+      const leveled = r.key[0].length === 4;
+      expect(leveled).toBe(older.includes(name));
+      if (leveled) {
+        expect(r.big!.length).toBeGreaterThanOrEqual(3);
+        expect(r.space!.length).toBeGreaterThanOrEqual(1);
+      } else {
+        // Large keys are the regular takes played lower. The note says so.
+        expect(r.big).toBeUndefined();
+        expect(r.key.length).toBe(5);
+        expect(r.note).toMatch(/processed/);
+        expect(!!r.space).toBe(!!r.enter);
+        expect(!!r.space).toBe(/MX (Black|Red)/.test(name));
+      }
       let end = 0;
       // Only the K10 spacebar and Enter are complete keystrokes.
-      const whole = name === "Keychron K10 Linear" ? [r.space, r.enter!] : [];
-      expect(r.enter).toEqual(whole[1]);
-      for (const group of [r.key, r.big, r.space, r.enter ?? []])
+      const whole = name === "Keychron K10 Linear" ? [r.space!, r.enter!] : [];
+      if (leveled) expect(r.enter).toEqual(whole[1]);
+      const groups = [r.key, r.big ?? [], r.space ?? [], r.enter ?? []];
+      for (const group of groups)
         for (const take of group)
-          expect(take.length).toBe(whole.includes(group) ? 2 : 4);
-      for (const [press, a, lift = press + a, b = 0] of [
-        ...r.key,
-        ...r.big,
-        ...r.space,
-        ...(r.enter ?? []),
-      ]) {
+          expect(take.length).toBe(whole.includes(group) ? 2 : leveled ? 4 : 5);
+      for (const [press, a, lift = press + a, b = 0, db = 0] of groups.flat()) {
         expect(press).toBeGreaterThanOrEqual(end);
         expect(lift).toBeGreaterThanOrEqual(press + a);
         end = lift + b;
         // The hit lands within 12 ms, so there is no silence before it.
         let peak = 0,
           at = 0;
+        const sample = (i: number) =>
+          Math.abs(wav.readInt16LE(44 + (press + i) * 2));
         for (let i = 0; i < a; i++) {
-          const v = Math.abs(wav.readInt16LE(44 + (press + i) * 2));
+          const v = sample(i);
           if (v > peak) [peak, at] = [v, i];
         }
-        expect(at / 48).toBeLessThan(12);
+        // A clicky switch can be louder at the bottom than at its click.
+        if (!leveled)
+          at = [...Array(a).keys()].find((i) => sample(i) > peak / 4)!;
+        expect(at / 48).toBeLessThan(leveled ? 12 : 5);
         expect(peak).toBeLessThan(32767);
+        expect((peak / 32768) * 10 ** (db / 20)).toBeLessThan(1);
       }
       expect(end).toBeLessThanOrEqual(frames);
     }
@@ -216,8 +287,60 @@ describe("CLACK 2", () => {
     expect(groupFor("NumpadEnter")).toBe("big");
     expect(groupFor("KeyQ")).toBe("key");
   });
+  it("plays every keyboard equally loud", () => {
+    for (const [name, r] of Object.entries(recordings)) {
+      const wav = readFileSync("public" + r.file);
+      const loud = r.key
+        .map(([press, a, lift, b, db = 0]) =>
+          energy(
+            [
+              [press, a],
+              [lift, b],
+            ].map(([from, length]) =>
+              Float64Array.from(
+                { length },
+                (_, i) =>
+                  (wav.readInt16LE(44 + (from + i) * 2) / 32768) *
+                  10 ** (db / 20),
+              ),
+            ),
+          ),
+        )
+        .sort((x, y) => x - y);
+      const middle = loud[Math.floor(loud.length / 2)];
+      expect(Math.abs(middle - target), name).toBeLessThan(1.5);
+      // No take jumps out of the others.
+      expect(loud.at(-1)! - loud[0], name).toBeLessThan(6);
+    }
+  });
+  it("offers fifteen credited recordings in six categories", () => {
+    const list = grouped.flatMap(([, types]) => types),
+      credits = readFileSync("public/sounds/CREDITS.md", "utf8");
+    expect(grouped.map(([category]) => category)).toEqual([...categories]);
+    for (const [category, types] of grouped)
+      expect(types.length, category).toBeGreaterThan(0);
+    expect(new Set(list).size).toBe(15);
+    expect(offered("Rainy 75")).toEqual(list);
+    expect(offered("Oil King")).toEqual(["Oil King", ...list]);
+    expect(initial.switch).toBe("Epomaker SK71");
+    for (const name of list) {
+      const { author, source, license } = recordings[name]!;
+      for (const text of [name, author.split(",")[0], source, license[1]])
+        expect(credits, name).toContain(text);
+    }
+  });
   it("builds the combined recordings from the takes in the manifest", () => {
     const names = {
+      "epomaker-sk71": "Epomaker SK71",
+      "miya-brown": "Varmilo Miya",
+      "gmmk-gateron-red": "Gateron Red",
+      "cherrymx-black-abs": "Cherry MX Black",
+      "cherrymx-red-abs": "Cherry MX Red",
+      "gateron-brown": "Gateron Brown",
+      "ws-brown": "WS Brown",
+      "cherrymx-blue-pbt": "Cherry MX Blue",
+      "kailh-box-jade": "Kailh Box Jade",
+      "custom-at2035": "Custom Keyboard",
       "keychron-k10-linear": "Keychron K10 Linear",
       "gateron-yellow-modified": "Gateron Yellow (modded)",
       "rainy-75": "Rainy 75",

@@ -3,7 +3,7 @@ import { useRef, useEffect, type MouseEvent } from "react";
 import { useStore } from "@/lib/store";
 import { specs, Switch, Config, presets } from "@/lib/board";
 import { audioBus, strike } from "@/lib/audio";
-import { offered, prepare, recordings } from "@/lib/recordings";
+import { grouped, prepare, recordings } from "@/lib/recordings";
 import { Play, Volume2, VolumeX } from "lucide-react";
 export function Palette({ c }: { c: Config }) {
   return (
@@ -142,6 +142,8 @@ export function MaterialNote() {
     </p>
   );
 }
+// Three clearly different sounds for the home page.
+const featured: Switch[] = ["Epomaker SK71", "Rainy 75", "Kailh Box Jade"];
 export function Switches({ compact = false }: { compact?: boolean }) {
   const selected = useStore((s) => s.c.switch);
   const list = useRef<HTMLDivElement>(null);
@@ -155,44 +157,53 @@ export function Switches({ compact = false }: { compact?: boolean }) {
     if (delta < 0 || delta + active.offsetHeight > el.clientHeight)
       el.scrollTop += delta - (el.clientHeight - active.offsetHeight) / 2;
   }, [selected]);
+  const row = (type: Switch) => {
+    const [color, force, model, travel] = specs[type],
+      recording = recordings[type];
+    return (
+      <button
+        key={type}
+        aria-pressed={type === selected}
+        onClick={(e) => {
+          releaseFocus(e);
+          audition(type);
+        }}
+      >
+        <span className="part" style={{ color }}>
+          <i />
+          <i />
+          <i />
+          <i />
+          <b />
+        </span>
+        <span className="switchLabel">
+          <b>{type}</b>
+          <span>
+            {!recording
+              ? "Synthesized"
+              : compact
+                ? recording.sound
+                : `${recording.category}. ${recording.sound}`}
+          </span>
+          <small>{[model, force, travel].filter(Boolean).join(" · ")}</small>
+        </span>
+        <span className="play">
+          <Play size={15} fill="currentColor" />
+        </span>
+      </button>
+    );
+  };
   return (
     <div ref={list} className={"switches " + (compact ? "compact" : "")}>
-      {offered(selected)
-        .slice(compact ? 0 : -3)
-        .map((type) => {
-          const [color, force, sound, travel] = specs[type];
-          return (
-            <button
-              key={type}
-              aria-pressed={type === selected}
-              onClick={(e) => {
-                releaseFocus(e);
-                audition(type);
-              }}
-            >
-              <span className="part" style={{ color }}>
-                <i />
-                <i />
-                <i />
-                <i />
-                <b />
-              </span>
-              <span className="switchLabel">
-                <b>{type}</b>
-                <span>{sound}</span>
-                <small>
-                  {force}
-                  {travel && " · "}
-                  <span className="mr-2 whitespace-nowrap">{travel}</span>
-                  {recordings[type] && <em>Recorded</em>}
-                </small>
-              </span>
-              <span className="play">
-                <Play size={15} fill="currentColor" />
-              </span>
-            </button>
-          );
-        })}
+      {!compact && featured.map(row)}
+      {compact && !recordings[selected] && row(selected)}
+      {compact &&
+        grouped.map(([category, types]) => (
+          <div role="group" aria-label={category} key={category}>
+            <h5>{category}</h5>
+            {types.map(row)}
+          </div>
+        ))}
     </div>
   );
 }

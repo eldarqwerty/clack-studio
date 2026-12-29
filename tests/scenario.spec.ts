@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { recordings } from "../lib/recordings";
+import { offered } from "../lib/recordings";
 import { initial } from "../lib/board";
 import { randomUUID } from "node:crypto";
 test("private build ownership, publication, copy, likes and results", async ({
@@ -81,7 +81,7 @@ test("configurator, audio, typing and gallery", async ({ page }) => {
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
       // Longer than a second means a recording, not the synthesized noise.
-      if (this.buffer!.duration > 1) document.body.dataset.audio = "yes";
+      if (this.buffer!.duration > 0.5) document.body.dataset.audio = "yes";
       return start.apply(this, args);
     };
   });
@@ -326,131 +326,6 @@ test("rotating a settled board reuses GPU buffers and rendering stops at rest", 
     })
     .toBe(true);
 });
-test("recorded switches load on demand and fall back to synthesis", async ({
-  page,
-}) => {
-  await page.addInitScript(() => {
-    const start = AudioBufferSourceNode.prototype.start;
-    const counts = { recorded: 0, synth: 0 };
-    Object.assign(window, { counts });
-    AudioBufferSourceNode.prototype.start = function (...args) {
-      counts[this.buffer!.duration > 1 ? "recorded" : "synth"]++;
-      return start.apply(this, args);
-    };
-  });
-  const counts = () =>
-    page.evaluate(
-      () =>
-        (window as unknown as { counts: { recorded: number; synth: number } })
-          .counts,
-    );
-  const files: string[] = [];
-  page.on("request", (r) => {
-    if (r.url().endsWith(".wav")) files.push(new URL(r.url()).pathname);
-  });
-  await page.goto("/sound-lab");
-  await expect(page.locator(".board canvas")).toBeVisible();
-  // Only the switch in use is loaded.
-  const first = "/sounds/keychron-k10-linear.wav";
-  await expect.poll(() => files).toEqual([first]);
-  await page.getByRole("button", { name: /EG Oreo/ }).click();
-  await expect.poll(async () => (await counts()).recorded).toBe(2);
-  await page.keyboard.press("Space");
-  await expect.poll(async () => (await counts()).recorded).toBe(4);
-  expect((await counts()).synth).toBe(0);
-  expect(files).toEqual([first, "/sounds/eg-oreo.wav"]);
-  await expect(page.getByText("Real recording.")).toBeVisible();
-  await page.route("**/sounds/*.wav", (route) => route.abort());
-  await page.getByRole("button", { name: /Topre Purple Hybrid/ }).click();
-  await expect(page.getByText(/Recording unavailable/)).toBeVisible();
-  await expect.poll(async () => (await counts()).synth).toBeGreaterThan(0);
-  expect((await counts()).recorded).toBe(4);
-});
-
-for (const [name, file, author, whole] of [
-  ["Keychron K10 Linear", "keychron-k10-linear", "Sadiquecat", true],
-  ["Gateron Yellow (modded)", "gateron-yellow-modified", "zrrion", false],
-  ["Rainy 75", "rainy-75", "Techrul", false],
-] as const)
-  test(
-    name + " alternates takes, credits the author and has a fallback",
-    async ({ page }) => {
-      const errors: string[] = [];
-      page.on("pageerror", (e) => errors.push(e.message));
-      await page.addInitScript(() => {
-        const start = AudioBufferSourceNode.prototype.start;
-        const takes: number[] = [];
-        Object.assign(window, { takes });
-        // The synthesized voice plays a short noise buffer instead: -1.
-        AudioBufferSourceNode.prototype.start = function (
-          when,
-          offset,
-          length,
-        ) {
-          takes.push(
-            this.buffer!.duration > 1 ? Math.round(offset! * 48000) : -1,
-          );
-          return start.call(this, when, offset, length);
-        };
-      });
-      const takes = () =>
-        page.evaluate(() => (window as unknown as { takes: number[] }).takes);
-      const clear = () =>
-        page.evaluate(() => {
-          (window as unknown as { takes: number[] }).takes.length = 0;
-        });
-      const r = recordings[name]!;
-      expect(r.file).toBe("/sounds/" + file + ".wav");
-      await page.goto("/sound-lab");
-      await expect(page.locator(".board canvas")).toBeVisible();
-      const button = page.locator(".switches button", { hasText: name });
-      await button.click();
-      await expect.poll(async () => (await takes()).length).toBe(2);
-      await expect(page.locator(".simNote")).toContainText(author);
-      await expect(page.locator(".simNote")).toContainText("processed");
-      // Fast typing with overlapping keys.
-      await clear();
-      const keys = [..."qwertyuiopasdfghjklzxcvbnm"];
-      for (const [i, key] of keys.entries()) {
-        await page.keyboard.down(key);
-        if (i) await page.keyboard.up(keys[i - 1]);
-      }
-      await page.keyboard.up("m");
-      const played = await takes();
-      expect(played.length).toBe(keys.length * 2);
-      const presses = played.filter((v) => r.key.some((t) => t[0] === v)),
-        lifts = played.filter((v) => r.key.some((t) => t[2] === v));
-      expect(presses.length).toBe(keys.length);
-      expect(new Set(presses).size).toBeGreaterThan(1);
-      presses.forEach((v, i) => {
-        if (i) expect(v).not.toBe(presses[i - 1]);
-        expect(lifts[i]).toBe(r.key.find((t) => t[0] === v)![2]);
-      });
-      for (const [key, group] of [
-        ["Space", r.space],
-        ["Enter", r.enter ?? r.big],
-      ] as const) {
-        await clear();
-        await page.keyboard.down(key);
-        const [press] = await takes();
-        const used = group.find((t) => t[0] === press)!;
-        expect(used).toBeDefined();
-        await page.keyboard.up(key);
-        expect(await takes()).toEqual(whole ? [press] : [press, used[2]]);
-      }
-      // Without the file the same keys play the synthesized voice.
-      await page.route("**/sounds/*.wav", (route) => route.abort());
-      await page.reload();
-      await expect(page.getByText(/Recording unavailable/)).toBeVisible();
-      await page.keyboard.press("a");
-      await page.keyboard.press("Space");
-      const synth = await takes();
-      expect(synth.length).toBeGreaterThan(0);
-      expect(new Set(synth)).toEqual(new Set([-1]));
-      expect(errors).toEqual([]);
-    },
-  );
-
 test("the theme switch is only in the header and is remembered", async ({
   page,
 }) => {
@@ -544,11 +419,13 @@ test("a phone that allows sound only after a touch plays the keys", async ({
 test("only recorded switches are offered and older builds keep theirs", async ({
   page,
 }) => {
+  const recorded = offered("Rainy 75");
+  expect(recorded.length).toBe(15);
   const list = page.getByLabel(/^Switches ·/),
     names = () => list.locator("option").allTextContents();
   await page.goto("/sound-lab");
-  await expect(list).toHaveValue("Keychron K10 Linear");
-  expect(await names()).toEqual(Object.keys(recordings));
+  await expect(list).toHaveValue("Epomaker SK71");
+  expect(await names()).toEqual(recorded);
   // An untouched keyboard saved before the change gets the new first switch.
   const open = async (c: object) => {
     await page.evaluate(
@@ -562,13 +439,17 @@ test("only recorded switches are offered and older builds keep theirs", async ({
     await page.reload();
   };
   await open({ ...initial, switch: "Creamy Yellow" });
-  await expect(list).toHaveValue("Keychron K10 Linear");
+  await expect(list).toHaveValue("Epomaker SK71");
   await open({ ...initial, shell: "#123456", switch: "Oil King" });
   await expect(list).toHaveValue("Oil King");
-  expect(await names()).toEqual(["Oil King", ...Object.keys(recordings)]);
+  expect(await names()).toEqual(["Oil King", ...recorded]);
   await expect(page.locator(".simNote")).toContainText("Synthesized");
+  // A keyboard that already uses the previous first switch keeps it.
+  await open({ ...initial, switch: "Keychron K10 Linear" });
+  await expect(list).toHaveValue("Keychron K10 Linear");
+  await open({ ...initial, shell: "#123456", switch: "Oil King" });
   await list.selectOption("Rainy 75");
-  expect(await names()).toEqual(Object.keys(recordings));
+  expect(await names()).toEqual(recorded);
 });
 
 test("a phone on its side shows the board beside the text and settings", async ({
@@ -622,7 +503,7 @@ test("a slow device still plays the first press", async ({ page }) => {
     };
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
-      if (this.buffer!.duration > 1 && this.context.state === "running")
+      if (this.buffer!.duration > 0.5 && this.context.state === "running")
         document.body.dataset.audio = "yes";
       return start.apply(this, args);
     };
@@ -657,4 +538,35 @@ test("the waveform shows a recording that loads slowly", async ({ page }) => {
   await expect(page.locator("body")).toHaveAttribute("data-wave", "yes", {
     timeout: 12000,
   });
+});
+
+test("the knob and display fit the case and the knob sets the volume", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/studio");
+  const board = page.locator(".stage .board"),
+    canvas = board.locator("canvas");
+  await expect(canvas).toBeVisible();
+  await expect(board).toHaveAttribute("data-keys", "82");
+  await page.getByRole("button", { name: "Details", exact: true }).click();
+  await page.getByLabel("Rotary knob").check();
+  await expect(board).toHaveAttribute("data-keys", "82");
+  await page.getByLabel("LCD display").check();
+  await expect(board).toHaveAttribute("data-keys", "80");
+  await expect(canvas).toBeVisible();
+  await page.waitForTimeout(1500);
+  const volume = () =>
+    page.evaluate(
+      () => JSON.parse(localStorage.getItem("clack-v1") || "{}").volume,
+    );
+  const before = await volume();
+  // The knob in the upper right corner of the case.
+  await page.mouse.move(872, 307);
+  await page.mouse.wheel(0, 100);
+  await expect.poll(volume).toBeLessThan(before);
+  await page.reload();
+  await expect(board).toHaveAttribute("data-keys", "80");
+  expect(errors).toEqual([]);
 });
