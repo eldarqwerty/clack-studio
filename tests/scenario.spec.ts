@@ -570,3 +570,38 @@ test("only recorded switches are offered and older builds keep theirs", async ({
   await list.selectOption("Rainy 75");
   expect(await names()).toEqual(Object.keys(recordings));
 });
+
+test("a phone on its side shows the board beside the text and settings", async ({
+  page,
+}) => {
+  const box = async (selector: string) =>
+    (await page.locator(selector).first().boundingBox())!;
+  for (const [width, height] of [
+    [667, 375],
+    [750, 340],
+    [844, 390],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await expect(page.locator(".heroBoard canvas")).toBeVisible();
+    await page.waitForTimeout(700);
+    const hero = await box(".heroBoard");
+    // The whole opening screen fits, with nothing important under the board.
+    expect(hero.y + hero.height).toBeLessThanOrEqual(height + 1);
+    for (const part of ["h1", ".calls p", ".dock .schemes > div"]) {
+      const b = await box(part);
+      expect(b.y).toBeGreaterThanOrEqual(56);
+      expect(b.y + b.height).toBeLessThanOrEqual(height + 1);
+    }
+    const calls = await box(".calls"),
+      dock = await box(".dock .schemes > div");
+    expect(calls.y + calls.height).toBeLessThanOrEqual(dock.y + 1);
+    await page.goto("/studio");
+    await expect(page.locator(".stage canvas")).toBeVisible();
+    const stage = await box(".stage"),
+      panel = await box("aside");
+    expect(stage.x + stage.width).toBeLessThanOrEqual(panel.x + 1);
+    expect(stage.height).toBeGreaterThan(height - 60);
+    expect((await box(".settings")).height).toBeGreaterThan(80);
+  }
+});
