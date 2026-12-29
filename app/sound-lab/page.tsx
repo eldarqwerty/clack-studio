@@ -6,7 +6,7 @@ import { TonePicker, TypingSample } from "@/components/Controls";
 import { Switch } from "@/lib/board";
 import { audition } from "@/components/Common";
 import { waveform } from "@/lib/audio";
-import { offered } from "@/lib/recordings";
+import { grouped, offered, recordings } from "@/lib/recordings";
 import { Volume, SoundNote, Switches } from "@/components/Common";
 import { useStore } from "@/lib/store";
 import Board from "@/components/Board";
@@ -89,8 +89,13 @@ export default function Sound() {
             value={c.switch}
             onChange={(e) => audition(e.target.value as Switch)}
           >
-            {list.map((name) => (
-              <option key={name}>{name}</option>
+            {!recordings[c.switch] && <option>{c.switch}</option>}
+            {grouped.map(([category, types]) => (
+              <optgroup label={category} key={category}>
+                {types.map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </optgroup>
             ))}
           </select>
         </div>

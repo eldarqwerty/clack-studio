@@ -36,24 +36,22 @@ Each combined file holds five regular keys, set to the loudness of the two files
 
 Processed copies are the regular presses and releases played slower, which lowers the pitch: 0.93 of the speed for large keys and 0.86 for the spacebar.
 
-All other CLACK switches are synthesized and are not recordings.
-
 ## Additional individual recordings
 
-The folders below contain individual samples only. The manifest pairs each press and release by take number. A null switch model means the author did not identify the exact switch.
+The folders below contain the individual samples. The site plays one combined file per folder, such as `epomaker-sk71.wav`, built by the same script. The manifest pairs each press and release by take number. A null switch model means the author did not identify the exact switch.
 
-| Folder | Keyboard and switches | Recorded by | Source recording | License |
-| --- | --- | --- | --- | --- |
-| `epomaker-sk71/` | Epomaker SK71 (modified) · switches unspecified | s.witch.keebs | [After](https://freesound.org/people/s.witch.keebs/sounds/553973/) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
-| `miya-brown/` | Ducky × Varmilo Miya · brown switches, model unspecified | eclectic-kitty | [Mechanical Keyboard Typing](https://freesound.org/people/eclectic-kitty/sounds/757638/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `gmmk-gateron-red/` | GMMK TKL · Gateron Red | IRF1010N | [Typing on a mechanical keyboard](https://freesound.org/people/IRF1010N/sounds/583085/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `cherrymx-black-abs/` | Keyboard with ABS keycaps · Cherry MX Black | Hai Nguyen | [CherryMX Black - ABS keycaps](https://github.com/hainguyents13/mechvibes/tree/a39e0b8a224cdcd7b66979fcd3fe12c76222bfe2/soundpacks/keyboard/cherrymx-black-abs) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| `cherrymx-red-abs/` | Keyboard with ABS keycaps · Cherry MX Red | Hai Nguyen | [CherryMX Red - ABS keycaps](https://github.com/hainguyents13/mechvibes/tree/a39e0b8a224cdcd7b66979fcd3fe12c76222bfe2/soundpacks/keyboard/cherrymx-red-abs) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| `gateron-brown/` | NuPhy Air 75 · Gateron Brown | Romaner66 | [Keyboard typing](https://freesound.org/people/Romaner66/sounds/676578/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| `ws-brown/` | ikki68 Aurora · WS Brown | Reina0613 | [Mechanical keyboard typing sounds](https://freesound.org/people/Reina0613/sounds/709460/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `cherrymx-blue-pbt/` | Keyboard with PBT keycaps · Cherry MX Blue | Hai Nguyen | [CherryMX Blue - PBT keycaps](https://github.com/hainguyents13/mechvibes/tree/a39e0b8a224cdcd7b66979fcd3fe12c76222bfe2/soundpacks/keyboard/cherrymx-blue-pbt) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| `kailh-box-jade/` | Mechanical keyboard · Kailh Box Jade | el_boss | [Kailh Box Jade Switches Sound](https://freesound.org/people/el_boss/sounds/643558/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `custom-at2035/` | Custom mechanical keyboard · switches unspecified | tofu_delivery | [Custom Mechanical Keyboard](https://freesound.org/people/tofu_delivery/sounds/588650/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| Folder                | On the site     | Keyboard and switches                                    | Recorded by    | Source recording                                                                                                                                                | License                                                       |
+| --------------------- | --------------- | -------------------------------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `epomaker-sk71/`      | Epomaker SK71   | Epomaker SK71 (modified) · switches unspecified          | s.witch.keebs  | [After](https://freesound.org/people/s.witch.keebs/sounds/553973/)                                                                                              | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)     |
+| `miya-brown/`         | Varmilo Miya    | Ducky × Varmilo Miya · brown switches, model unspecified | eclectic-kitty | [Mechanical Keyboard Typing](https://freesound.org/people/eclectic-kitty/sounds/757638/)                                                                        | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `gmmk-gateron-red/`   | Gateron Red     | GMMK TKL · Gateron Red                                   | IRF1010N       | [Typing on a mechanical keyboard](https://freesound.org/people/IRF1010N/sounds/583085/)                                                                         | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `cherrymx-black-abs/` | Cherry MX Black | Keyboard with ABS keycaps · Cherry MX Black              | Hai Nguyen     | [CherryMX Black - ABS keycaps](https://github.com/hainguyents13/mechvibes/tree/a39e0b8a224cdcd7b66979fcd3fe12c76222bfe2/soundpacks/keyboard/cherrymx-black-abs) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)     |
+| `cherrymx-red-abs/`   | Cherry MX Red   | Keyboard with ABS keycaps · Cherry MX Red                | Hai Nguyen     | [CherryMX Red - ABS keycaps](https://github.com/hainguyents13/mechvibes/tree/a39e0b8a224cdcd7b66979fcd3fe12c76222bfe2/soundpacks/keyboard/cherrymx-red-abs)     | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)     |
+| `gateron-brown/`      | Gateron Brown   | NuPhy Air 75 · Gateron Brown                             | Romaner66      | [Keyboard typing](https://freesound.org/people/Romaner66/sounds/676578/)                                                                                        | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)     |
+| `ws-brown/`           | WS Brown        | ikki68 Aurora · WS Brown                                 | Reina0613      | [Mechanical keyboard typing sounds](https://freesound.org/people/Reina0613/sounds/709460/)                                                                      | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `cherrymx-blue-pbt/`  | Cherry MX Blue  | Keyboard with PBT keycaps · Cherry MX Blue               | Hai Nguyen     | [CherryMX Blue - PBT keycaps](https://github.com/hainguyents13/mechvibes/tree/a39e0b8a224cdcd7b66979fcd3fe12c76222bfe2/soundpacks/keyboard/cherrymx-blue-pbt)   | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)     |
+| `kailh-box-jade/`     | Kailh Box Jade  | Mechanical keyboard · Kailh Box Jade                     | el_boss        | [Kailh Box Jade Switches Sound](https://freesound.org/people/el_boss/sounds/643558/)                                                                            | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `custom-at2035/`      | Custom Keyboard | Custom mechanical keyboard · switches unspecified        | tofu_delivery  | [Custom Mechanical Keyboard](https://freesound.org/people/tofu_delivery/sounds/588650/)                                                                         | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
 Keyboard sounds from Mechvibes (https://mechvibes.com). Hai Nguyen's [audio license](https://github.com/hainguyents13/mechvibes/blob/a39e0b8a224cdcd7b66979fcd3fe12c76222bfe2/soundpacks/LICENSE) covers the original recordings in all three linked Mechvibes packs. The author identifies the switches and keycaps in each pack's `config.json`.
 
@@ -61,3 +59,9 @@ All ten sets were cut from the source recordings, converted to mono 48 kHz PCM16
 
 - Freesound offsets in `startMs` refer to the decoded high-quality MP3 previews identified by `freesoundId`. The WS Brown takes and the first four Kailh Box Jade takes are isolated strokes. Other pairs were identified by ear and waveform from typing. The authors did not label individual Space or Enter strokes.
 - Mechvibes offsets refer to the original `sound.ogg`. The `sourceKey` field follows the author's key map. Cuts follow the actual attacks and decays. Space and Enter are whole strokes on MX Black and MX Red. The MX Blue recordings for these keys exceeded full scale on decoding and were omitted.
+
+The combined files keep the samples as they are, except for these cuts: quiet travel of up to about 40 ms before the first contact is removed, and the complete Space and Enter strokes of MX Black and MX Red are split into a press and a release. The cuts have short fades.
+
+The player levels the loudness of the keyboards and evens out the takes of each one. Larger keys without a recording of their own are regular presses played slower, which lowers the pitch: 0.93 of the speed for large keys and 0.86 for the spacebar.
+
+All CLACK switches that are not listed in this file are synthesized and are not recordings.

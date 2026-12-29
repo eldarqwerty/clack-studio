@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Flag, Heart, Link2, Search, SlidersHorizontal } from "lucide-react";
 import { Build, finishInfo, switches, presets } from "@/lib/board";
+import { grouped, recordings } from "@/lib/recordings";
 import { GalleryView, Page, pageSize, reasons } from "@/lib/gallery";
 import { official } from "@/lib/official";
 import { useStore, api } from "@/lib/store";
@@ -219,8 +220,15 @@ export default function Gallery() {
             onChange={(e) => choose(e.target.value)}
           >
             <option value="">All switches</option>
-            {switches.map((s) => (
-              <option key={s}>{s}</option>
+            {[
+              ...grouped,
+              ["Synthesized", switches.filter((s) => !recordings[s])] as const,
+            ].map(([label, list]) => (
+              <optgroup label={label} key={label}>
+                {list.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </optgroup>
             ))}
           </select>
           <select

@@ -484,20 +484,13 @@ h2,
 .switchLabel small {
   opacity: 0.7;
 }
-.switchLabel em {
-  display: inline-block;
-  padding: 0 6px;
-  border: 1px solid currentColor;
-  border-radius: 4px;
-  color: inherit;
-  font-style: normal;
-}
 .simNote a {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 .play {
   display: grid;
+  flex: none;
   width: 36px;
   height: 36px;
   border: 1px solid #8888;
@@ -1215,6 +1208,18 @@ input[type="checkbox"] {
 }
 .compact button + button {
   border-top: 0;
+}
+.compact [role="group"] button {
+  width: 100%;
+}
+.switches h5 {
+  margin: 0;
+  padding: 20px 8px 8px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.switches [role="group"]:first-child h5 {
+  padding-top: 4px;
 }
 .compact .part {
   width: 54px;

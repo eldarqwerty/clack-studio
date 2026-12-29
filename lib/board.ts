@@ -197,6 +197,16 @@ export const switches = [
   "Keychron K10 Linear",
   "Gateron Yellow (modded)",
   "Rainy 75",
+  "Epomaker SK71",
+  "Gateron Red",
+  "Cherry MX Black",
+  "Cherry MX Red",
+  "Gateron Brown",
+  "WS Brown",
+  "Varmilo Miya",
+  "Cherry MX Blue",
+  "Kailh Box Jade",
+  "Custom Keyboard",
 ] as const;
 export type Switch = (typeof switches)[number];
 export const tones = [
@@ -208,8 +218,8 @@ export const tones = [
   "Muted",
 ] as const;
 export type Tone = (typeof tones)[number];
-// Color, force, sound and travel. Travel is empty when the author of a
-// recording did not state the switch.
+// Color, force or mechanism, model and travel. A value is empty when it is
+// already in the category or the author of the recording did not state it.
 export const specs: Record<Switch, [string, string, string, string]> = {
   Linear: ["#e34129", "45 gf", "Deep & smooth", "4.0 mm"],
   Tactile: ["#a16645", "55 gf", "Warm & rounded", "4.0 mm"],
@@ -220,26 +230,21 @@ export const specs: Record<Switch, [string, string, string, string]> = {
   "Milky Yellow": ["#ede198", "50 gf", "Gateron KS-3 Pro · linear", "4.0 mm"],
   "Silent Red": ["#e2777b", "45 cN", "Cherry MX2A · linear", "3.7 mm"],
   "North Pole": ["#c2dbd5", "50 gf", "Gateron Yellow · linear", "3.8 mm"],
-  "Topre Purple Hybrid": [
-    "#8d78b5",
-    "Rubber dome",
-    "Topre · PBT keycaps",
-    "4.0 mm",
-  ],
-  "EG Oreo": ["#d8d6d2", "45 gf", "Everglide · tactile", "4.0 mm"],
-  "Keychron K10 Linear": [
-    "#b8452f",
-    "Switch not named",
-    "Whole keyboard · linear",
-    "",
-  ],
-  "Gateron Yellow (modded)": [
-    "#e3b21f",
-    "Wax, Krytox 205g0",
-    "Technics keyboard",
-    "",
-  ],
-  "Rainy 75": ["#8aa0b4", "Switch not named", "Whole keyboard", ""],
+  "Topre Purple Hybrid": ["#8d78b5", "Rubber dome", "PBT keycaps", "4.0 mm"],
+  "EG Oreo": ["#d8d6d2", "45 gf", "Everglide", "4.0 mm"],
+  "Keychron K10 Linear": ["#b8452f", "Linear", "Whole keyboard", ""],
+  "Gateron Yellow (modded)": ["#e3b21f", "Lubed", "Technics keyboard", ""],
+  "Rainy 75": ["#8aa0b4", "", "Whole keyboard", ""],
+  "Epomaker SK71": ["#d8b9a4", "", "Modded keyboard", ""],
+  "Gateron Red": ["#cf3a30", "Linear", "GMMK TKL", ""],
+  "Cherry MX Black": ["#38383b", "Linear", "ABS keycaps", ""],
+  "Cherry MX Red": ["#c22f2b", "Linear", "ABS keycaps", ""],
+  "Gateron Brown": ["#7d5338", "", "NuPhy Air 75", ""],
+  "WS Brown": ["#8f6242", "", "ikki68 Aurora", ""],
+  "Varmilo Miya": ["#9a7156", "Brown switches", "Whole keyboard", ""],
+  "Cherry MX Blue": ["#2f79bd", "", "PBT keycaps", ""],
+  "Kailh Box Jade": ["#54a893", "", "Whole keyboard", ""],
+  "Custom Keyboard": ["#9b9b97", "", "Whole keyboard", ""],
 };
 export const finishes = [
   "Matte Plastic",
@@ -543,7 +548,7 @@ export const presets = themes.map(
 );
 export const initial: Config = {
   ...presets[0].config,
-  switch: "Keychron K10 Linear",
+  switch: "Epomaker SK71",
 };
 export function color(c: Config, k: Key) {
   return c.paint[k.code] ?? c[k.group];
