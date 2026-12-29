@@ -116,14 +116,15 @@ export function audition(type: Switch) {
 }
 export function SoundNote() {
   const type = useStore((s) => s.c.switch);
+  const recording = recordings[type];
   return (
     <p className="simNote">
-      {recordings[type] ? (
+      {recording ? (
         <>
-          Real recording. Keyboard sounds from{" "}
-          <a href="https://mechvibes.com">Mechvibes</a>,{" "}
-          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>,
-          edited.
+          Real recording. Recorded by{" "}
+          <a href={recording.source}>{recording.author}</a>,{" "}
+          <a href={recording.license[1]}>{recording.license[0]}</a>, edited.{" "}
+          {recording.note}
         </>
       ) : (
         "Synthesized preview inspired by the real switch."
@@ -185,7 +186,8 @@ export function Switches({ compact = false }: { compact?: boolean }) {
               <b>{type}</b>
               <span>{sound}</span>
               <small>
-                {force} ·{" "}
+                {force}
+                {travel && " · "}
                 <span className="mr-2 whitespace-nowrap">{travel}</span>
                 {recordings[type] && <em>Recorded</em>}
               </small>
