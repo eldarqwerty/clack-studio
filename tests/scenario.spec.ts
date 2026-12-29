@@ -1,5 +1,5 @@
-import { test, expect, type Page } from "@playwright/test";
-import { offered, recordings } from "../lib/recordings";
+import { test, expect } from "@playwright/test";
+import { offered } from "../lib/recordings";
 import { initial } from "../lib/board";
 import { randomUUID } from "node:crypto";
 test("private build ownership, publication, copy, likes and results", async ({
@@ -326,131 +326,6 @@ test("rotating a settled board reuses GPU buffers and rendering stops at rest", 
     })
     .toBe(true);
 });
-test("recorded switches load on demand and fall back to synthesis", async ({
-  page,
-}) => {
-  await page.addInitScript(() => {
-    const start = AudioBufferSourceNode.prototype.start;
-    const counts = { recorded: 0, synth: 0 };
-    Object.assign(window, { counts });
-    AudioBufferSourceNode.prototype.start = function (...args) {
-      counts[this.buffer!.duration > 0.5 ? "recorded" : "synth"]++;
-      return start.apply(this, args);
-    };
-  });
-  const counts = () =>
-    page.evaluate(
-      () =>
-        (window as unknown as { counts: { recorded: number; synth: number } })
-          .counts,
-    );
-  const files: string[] = [];
-  page.on("request", (r) => {
-    if (r.url().endsWith(".wav")) files.push(new URL(r.url()).pathname);
-  });
-  await page.goto("/sound-lab");
-  await expect(page.locator(".board canvas")).toBeVisible();
-  // Only the switch in use is loaded.
-  const first = "/sounds/epomaker-sk71.wav";
-  await expect.poll(() => files).toEqual([first]);
-  await page.getByRole("button", { name: /EG Oreo/ }).click();
-  await expect.poll(async () => (await counts()).recorded).toBe(2);
-  await page.keyboard.press("Space");
-  await expect.poll(async () => (await counts()).recorded).toBe(4);
-  expect((await counts()).synth).toBe(0);
-  expect(files).toEqual([first, "/sounds/eg-oreo.wav"]);
-  await expect(page.getByText("Real recording.")).toBeVisible();
-  await page.route("**/sounds/*.wav", (route) => route.abort());
-  await page.getByRole("button", { name: /Topre Purple Hybrid/ }).click();
-  await expect(page.getByText(/Recording unavailable/)).toBeVisible();
-  await expect.poll(async () => (await counts()).synth).toBeGreaterThan(0);
-  expect((await counts()).recorded).toBe(4);
-});
-
-for (const [name, file, author, whole] of [
-  ["Keychron K10 Linear", "keychron-k10-linear", "Sadiquecat", true],
-  ["Gateron Yellow (modded)", "gateron-yellow-modified", "zrrion", false],
-  ["Rainy 75", "rainy-75", "Techrul", false],
-] as const)
-  test(
-    name + " alternates takes, credits the author and has a fallback",
-    async ({ page }) => {
-      const errors: string[] = [];
-      page.on("pageerror", (e) => errors.push(e.message));
-      await page.addInitScript(() => {
-        const start = AudioBufferSourceNode.prototype.start;
-        const takes: number[] = [];
-        Object.assign(window, { takes });
-        // The synthesized voice plays a short noise buffer instead: -1.
-        AudioBufferSourceNode.prototype.start = function (
-          when,
-          offset,
-          length,
-        ) {
-          takes.push(
-            this.buffer!.duration > 0.5 ? Math.round(offset! * 48000) : -1,
-          );
-          return start.call(this, when, offset, length);
-        };
-      });
-      const takes = () =>
-        page.evaluate(() => (window as unknown as { takes: number[] }).takes);
-      const clear = () =>
-        page.evaluate(() => {
-          (window as unknown as { takes: number[] }).takes.length = 0;
-        });
-      const r = recordings[name]!;
-      expect(r.file).toBe("/sounds/" + file + ".wav");
-      await page.goto("/sound-lab");
-      await expect(page.locator(".board canvas")).toBeVisible();
-      const button = page.locator(".switches button", { hasText: name });
-      await button.click();
-      await expect.poll(async () => (await takes()).length).toBe(2);
-      await expect(page.locator(".simNote")).toContainText(author);
-      await expect(page.locator(".simNote")).toContainText("processed");
-      // Fast typing with overlapping keys.
-      await clear();
-      const keys = [..."qwertyuiopasdfghjklzxcvbnm"];
-      for (const [i, key] of keys.entries()) {
-        await page.keyboard.down(key);
-        if (i) await page.keyboard.up(keys[i - 1]);
-      }
-      await page.keyboard.up("m");
-      const played = await takes();
-      expect(played.length).toBe(keys.length * 2);
-      const presses = played.filter((v) => r.key.some((t) => t[0] === v)),
-        lifts = played.filter((v) => r.key.some((t) => t[2] === v));
-      expect(presses.length).toBe(keys.length);
-      expect(new Set(presses).size).toBeGreaterThan(1);
-      presses.forEach((v, i) => {
-        if (i) expect(v).not.toBe(presses[i - 1]);
-        expect(lifts[i]).toBe(r.key.find((t) => t[0] === v)![2]);
-      });
-      for (const [key, group] of [
-        ["Space", r.space!],
-        ["Enter", r.enter ?? r.big!],
-      ] as const) {
-        await clear();
-        await page.keyboard.down(key);
-        const [press] = await takes();
-        const used = group.find((t) => t[0] === press)!;
-        expect(used).toBeDefined();
-        await page.keyboard.up(key);
-        expect(await takes()).toEqual(whole ? [press] : [press, used[2]]);
-      }
-      // Without the file the same keys play the synthesized voice.
-      await page.route("**/sounds/*.wav", (route) => route.abort());
-      await page.reload();
-      await expect(page.getByText(/Recording unavailable/)).toBeVisible();
-      await page.keyboard.press("a");
-      await page.keyboard.press("Space");
-      const synth = await takes();
-      expect(synth.length).toBeGreaterThan(0);
-      expect(new Set(synth)).toEqual(new Set([-1]));
-      expect(errors).toEqual([]);
-    },
-  );
-
 test("the theme switch is only in the header and is remembered", async ({
   page,
 }) => {
@@ -665,139 +540,6 @@ test("the waveform shows a recording that loads slowly", async ({ page }) => {
   });
 });
 
-// Remembers where each sound starts in its file. The synthesized voice: -1.
-async function watchTakes(page: Page) {
-  await page.addInitScript(() => {
-    const start = AudioBufferSourceNode.prototype.start,
-      stop = AudioScheduledSourceNode.prototype.stop;
-    const played: number[] = [],
-      cut: number[] = [];
-    Object.assign(window, { played, cut });
-    AudioBufferSourceNode.prototype.start = function (when, offset, length) {
-      played.push(
-        this.buffer!.duration > 0.5 ? Math.round(offset! * 48000) : -1,
-      );
-      return start.call(this, when, offset, length);
-    };
-    AudioScheduledSourceNode.prototype.stop = function (when) {
-      cut.push(1);
-      return stop.call(this, when);
-    };
-  });
-  const read = (name: "played" | "cut") =>
-    page.evaluate(
-      (name) => (window as unknown as Record<string, number[]>)[name],
-      name,
-    );
-  return {
-    played: () => read("played"),
-    cut: () => read("cut"),
-    clear: () =>
-      page.evaluate(() => {
-        (window as unknown as { played: number[] }).played.length = 0;
-      }),
-  };
-}
-
-test("all fifteen recordings play real pairs in fast typing", async ({
-  page,
-}) => {
-  test.setTimeout(240000);
-  const errors: string[] = [],
-    files: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.on("request", (r) => {
-    if (r.url().endsWith(".wav")) files.push(new URL(r.url()).pathname);
-  });
-  const sound = await watchTakes(page);
-  await page.goto("/sound-lab");
-  await expect(page.locator(".board canvas")).toBeVisible();
-  await expect(page.getByLabel("Switches · 15")).toBeVisible();
-  for (const name of offered("Rainy 75")) {
-    const r = recordings[name]!;
-    await sound.clear();
-    await page
-      .locator(".switches button")
-      .filter({ has: page.getByText(name, { exact: true }) })
-      .click();
-    await expect.poll(async () => (await sound.played()).length).toBe(2);
-    await expect(page.locator(".simNote")).toContainText(r.author);
-    await expect(page.locator(".simNote")).toContainText(r.license[0]);
-    await sound.clear();
-    const keys = [..."qwertyuiopasdfgh"];
-    for (const [i, key] of keys.entries()) {
-      await page.keyboard.down(key);
-      if (i) await page.keyboard.up(keys[i - 1]);
-    }
-    await page.keyboard.up("h");
-    const played = await sound.played(),
-      presses = played.filter((v) => r.key.some((t) => t[0] === v)),
-      lifts = played.filter((v) => r.key.some((t) => t[2] === v));
-    expect(played.length, name).toBe(32);
-    expect(presses.length, name).toBe(16);
-    presses.forEach((v, i) => {
-      if (i) expect(v, name).not.toBe(presses[i - 1]);
-      expect(lifts[i], name).toBe(r.key.find((t) => t[0] === v)![2]);
-    });
-    // A held key sounds once, and its release waits for the finger.
-    for (const [key, group] of [
-      ["Space", r.space ?? r.key],
-      ["Enter", r.enter ?? r.big ?? r.key],
-      ["ShiftLeft", r.big ?? r.key],
-    ] as const) {
-      await sound.clear();
-      await page.keyboard.down(key);
-      for (let i = 0; i < 3; i++) await page.keyboard.down(key);
-      const [press, ...more] = await sound.played();
-      expect(more, name + key).toEqual([]);
-      const take = group.find((t) => t[0] === press)!;
-      expect(take, name + key).toBeDefined();
-      await page.keyboard.up(key);
-      expect(await sound.played(), name + key).toEqual(
-        take.length === 2 ? [press] : [press, take[2]],
-      );
-    }
-  }
-  // No sound was stopped early, and every file was fetched once at most.
-  expect(await sound.cut()).toEqual([]);
-  expect(files.length).toBe(15);
-  expect(new Set(files).size).toBe(15);
-  expect(errors).toEqual([]);
-});
-
-test("a key waits for its recording instead of a synthesized stand-in", async ({
-  page,
-}) => {
-  const sound = await watchTakes(page);
-  let release = () => {};
-  const hold = new Promise<void>((done) => (release = done));
-  await page.route("**/rainy-75.wav", async (route) => {
-    await hold;
-    await route.continue();
-  });
-  await page.goto("/sound-lab");
-  await expect(page.locator(".board canvas")).toBeVisible();
-  await page.getByLabel(/^Switches ·/).selectOption("Rainy 75");
-  await page.locator("h2").first().click();
-  await page.keyboard.press("a");
-  await page.keyboard.press("s");
-  expect(await sound.played()).toEqual([]);
-  // On a very slow connection the synthesized voice takes over.
-  await page.waitForTimeout(2700);
-  await page.keyboard.press("d");
-  const early = await sound.played();
-  expect(early.length).toBeGreaterThan(0);
-  expect(new Set(early)).toEqual(new Set([-1]));
-  release();
-  await expect
-    .poll(async () => {
-      await sound.clear();
-      await page.keyboard.press("f");
-      return (await sound.played()).filter((v) => v >= 0).length;
-    })
-    .toBe(2);
-});
-
 test("the knob and display fit the case and the knob sets the volume", async ({
   page,
 }) => {
@@ -819,16 +561,11 @@ test("the knob and display fit the case and the knob sets the volume", async ({
     page.evaluate(
       () => JSON.parse(localStorage.getItem("clack-v1") || "{}").volume,
     );
-  const before = await volume(),
-    box = (await canvas.boundingBox())!;
-  // Search the upper right corner of the case for the knob.
-  search: for (let y = 0.15; y < 0.45; y += 0.025)
-    for (let x = 0.7; x < 0.98; x += 0.02) {
-      await page.mouse.move(box.x + box.width * x, box.y + box.height * y);
-      await page.mouse.wheel(0, 100);
-      if ((await volume()) !== before) break search;
-    }
-  expect(await volume()).toBeLessThan(before);
+  const before = await volume();
+  // The knob in the upper right corner of the case.
+  await page.mouse.move(872, 307);
+  await page.mouse.wheel(0, 100);
+  await expect.poll(volume).toBeLessThan(before);
   await page.reload();
   await expect(board).toHaveAttribute("data-keys", "80");
   expect(errors).toEqual([]);

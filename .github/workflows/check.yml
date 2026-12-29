@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [layouts, scenario, v2, gallery]
+        suite: [layouts, scenario, sounds, v2, gallery]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
