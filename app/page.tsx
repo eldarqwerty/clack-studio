@@ -12,7 +12,7 @@ import {
 import { boardFor } from "@/lib/board";
 import Board from "@/components/Board";
 import { Layers, Schemes, Switches } from "@/components/Common";
-import { Logo, Theme } from "@/components/Header";
+import { Logo } from "@/components/Header";
 import { useStore } from "@/lib/store";
 export default function Home() {
   const c = useStore((s) => s.c);
@@ -158,7 +158,6 @@ export default function Home() {
       </section>
       <footer>
         <Logo />
-        <Theme />
         <small>BUILT BY YOU.</small>
       </footer>
     </main>

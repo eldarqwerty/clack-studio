@@ -48,12 +48,15 @@ export function Logo() {
     </Link>
   );
 }
-export function Theme() {
+function Theme() {
   const [dark, set] = useState(false);
   useEffect(() => set(document.documentElement.dataset.theme === "dark"), []);
   return (
     <button
-      className="theme"
+      className="icon theme"
+      aria-label="Dark mode"
+      aria-pressed={dark}
+      title={dark ? "Light mode" : "Dark mode"}
       onClick={() => {
         const next = dark ? "light" : "dark";
         set(!dark);
@@ -61,8 +64,9 @@ export function Theme() {
         localStorage.setItem("clack-theme", next);
       }}
     >
-      {dark ? <Sun size={17} /> : <Moon size={17} />}
-      {dark ? "Light mode" : "Dark mode"}
+      {/* The style sheet picks one, so the right icon shows from the start. */}
+      <Sun />
+      <Moon />
     </button>
   );
 }
@@ -133,6 +137,7 @@ export default function Header() {
           >
             {muted || !volume ? <VolumeX /> : <Volume2 />}
           </button>
+          <Theme />
           <Link className="icon" aria-label="Profile" href="/profile">
             {user ? (
               <b className="avatar">{user.name[0].toUpperCase()}</b>

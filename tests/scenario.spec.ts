@@ -447,3 +447,32 @@ for (const [name, file, author, whole] of [
       expect(errors).toEqual([]);
     },
   );
+
+test("the theme switch is only in the header and is remembered", async ({
+  page,
+}) => {
+  const root = page.locator("html"),
+    button = page.locator("header").getByRole("button", { name: "Dark mode" });
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/profile");
+    await expect(page.getByRole("button", { name: "Dark mode" })).toHaveCount(
+      1,
+    );
+    await button.click();
+    await expect(root).toHaveAttribute("data-theme", "dark");
+    await page.goto("/");
+    await expect(root).toHaveAttribute("data-theme", "dark");
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expect(button.locator("svg:visible")).toHaveCount(1);
+    await button.click();
+    await expect(root).toHaveAttribute("data-theme", "light");
+    // Studio has the widest header, with Save next to the icons.
+    await page.goto("/studio");
+    for (const item of await page.locator("header > div > :visible").all()) {
+      const box = (await item.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+    }
+  }
+});
