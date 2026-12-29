@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { offered, recordings } from "../lib/recordings";
-import { initial } from "../lib/board";
+import { initial, type Switch } from "../lib/board";
 
 test("recorded switches load on demand and fall back to synthesis", async ({
   page,
@@ -284,4 +284,68 @@ test("a key waits for its recording instead of a synthesized stand-in", async ({
       return (await sound.played()).filter((v) => v >= 0).length;
     })
     .toBe(2);
+});
+
+test("two sounds are compared with one key while typing", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const sound = await watchTakes(page);
+  await page.goto("/sound-lab");
+  await expect(page.locator(".board canvas")).toBeVisible();
+  await page.getByRole("button", { name: "Compare two sounds" }).click();
+  const box = page.getByRole("region", { name: "Compare two sounds" }),
+    cards = box.locator(".pair button[aria-pressed]"),
+    active = box.locator(".pair button[aria-pressed='true'] b"),
+    chosen = page.getByLabel(/^Switches ·/);
+  await expect(cards.locator("b")).toHaveText([
+    "Epomaker SK71",
+    "Kailh Box Jade",
+  ]);
+  const from = async (name: Switch) => {
+    const r = recordings[name]!;
+    await expect(active).toHaveText(name);
+    await expect(chosen).toHaveValue(name);
+    await sound.clear();
+    await page.keyboard.press("a");
+    const [press] = await sound.played();
+    expect(
+      r.key.some((t) => t[0] === press),
+      name,
+    ).toBe(true);
+  };
+  await from("Epomaker SK71");
+  // The arrow plays the other keyboard at once and is not typed itself.
+  await sound.clear();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(async () => (await sound.played()).length).toBe(2);
+  await from("Kailh Box Jade");
+  await page.keyboard.press("ArrowLeft");
+  await from("Epomaker SK71");
+  await box.getByRole("button", { name: "Switch sound" }).click();
+  await from("Kailh Box Jade");
+  // The list replaces the highlighted sound and keeps the other one.
+  await chosen.selectOption("Cherry MX Red");
+  await expect(cards.locator("b")).toHaveText([
+    "Epomaker SK71",
+    "Cherry MX Red",
+  ]);
+  // Choosing the other one goes over to it.
+  await chosen.selectOption("Epomaker SK71");
+  await expect(cards.locator("b")).toHaveText([
+    "Epomaker SK71",
+    "Cherry MX Red",
+  ]);
+  await expect(active).toHaveText("Epomaker SK71");
+  await chosen.blur();
+  // A sample plays on through the change.
+  await page.getByLabel("Sample style").selectOption("Slow");
+  await page.getByText("Play sample").click();
+  await page.keyboard.press("ArrowRight");
+  await expect(active).toHaveText("Cherry MX Red");
+  await expect(page.getByText("Stop sample")).toBeVisible();
+  await page.getByText("Stop sample").click();
+  await box.getByLabel("Stop comparing").click();
+  await expect(box).toHaveCount(0);
+  await expect(chosen).toHaveValue("Cherry MX Red");
+  expect(errors).toEqual([]);
 });

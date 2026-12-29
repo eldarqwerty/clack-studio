@@ -73,15 +73,17 @@ const sequence = [
   "KeyO",
   "Enter",
 ];
-export function TypingSample() {
+// While two sounds are compared the sample plays on through the change.
+export function TypingSample({ comparing = false }: { comparing?: boolean }) {
   const { c, muted, volume, toast } = useStore();
   const [playing, set] = useState(false);
   const [pace, speed] = useState("Natural");
   const stop = useRef(() => {});
+  const voice = comparing ? "" : c.switch;
   useEffect(() => {
     set(false);
     return () => stop.current();
-  }, [c.switch, c.tone, c.size, muted, pace]);
+  }, [voice, c.tone, c.size, muted, pace]);
   function toggle() {
     if (playing) {
       stop.current();

@@ -265,3 +265,103 @@ test("links show the keyboard to messengers and open the design", async ({
   await page.goto("/studio#design=" + old);
   await expect(size).toHaveText("100%");
 });
+
+test("an author page lists only the published builds of one person", async ({
+  page,
+  request,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const name = "Ada " + randomUUID().slice(0, 8);
+  await register(request, name);
+  const add = async (title: string, isPublic: boolean) =>
+    (
+      await request.post("/api/builds", {
+        data: { name: title, configuration: initial, isPublic },
+      })
+    ).json();
+  const secret = await add("Secret board", false);
+  const path = "/author/" + secret.author;
+  // Nothing is published yet, so the page does not exist.
+  expect((await request.get(path)).status()).toBe(404);
+  expect((await request.get("/author/nobody")).status()).toBe(404);
+  await add("First board", true);
+  await add("Second board", true);
+  const html = await (await request.get(path)).text();
+  expect(html).toContain(`<title>${name} | CLACK</title>`);
+  expect(html).toContain("2 keyboards by " + name);
+  expect(html).not.toContain("Secret board");
+  const og = "/og?author=" + secret.author;
+  const picture = await request.get(og);
+  expect(picture.headers()["content-type"]).toBe("image/png");
+  expect(
+    (await picture.body()).equals(await (await request.get("/og")).body()),
+  ).toBe(false);
+  const mine = await (await request.get("/api/builds")).json();
+  expect([mine.total, mine.published]).toEqual([3, 2]);
+  await page.goto("/gallery");
+  await page.getByPlaceholder("Search builds").fill(name);
+  await expect(page.locator(".card")).toHaveCount(2);
+  await page.getByRole("link", { name }).first().click();
+  await expect(page).toHaveURL(new RegExp(path + "$"));
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+  await expect(page.locator(".card h4")).toHaveText([
+    "Second board",
+    "First board",
+  ]);
+  await expect(page.getByText("2 builds in the Gallery")).toBeVisible();
+  // The official designs have a page too, longer than one screenful.
+  await page.goto("/gallery");
+  await page.getByPlaceholder("Search builds").fill("Tide Pool");
+  await expect(page.locator(".card")).toHaveCount(1);
+  await page.getByRole("link", { name: "CLACK Official" }).click();
+  await expect(page.locator(".card")).toHaveCount(pageSize);
+  await expect(page.getByPlaceholder("Search builds")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+test("a changed password signs out the other devices", async ({
+  page,
+  request,
+}) => {
+  const { email, password } = await register(request, "Careful");
+  const next = randomUUID();
+  const change = (current: string, password: string) =>
+    request.post("/api/me/password", { data: { current, password } });
+  const me = async (from: APIRequestContext) =>
+    (await (await from.get("/api/me")).json()).user;
+  expect((await change("wrong password", next)).status()).toBe(403);
+  expect((await change(password, "short")).status()).toBe(400);
+  expect((await change(password, password)).status()).toBe(400);
+  expect(
+    (await page.request.post("/api/me/password", { data: {} })).status(),
+  ).toBe(401);
+  const signIn = async (password: string) => {
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password").fill(password);
+    await page.locator("form button.orange").click();
+  };
+  await page.goto("/profile");
+  await signIn(password);
+  await page.getByRole("button", { name: "Change password" }).click();
+  const dialog = page.locator("dialog");
+  await dialog.getByLabel("Current password").fill("wrong password");
+  await dialog.getByLabel("New password").fill(next);
+  await dialog.locator("button.orange").click();
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "The current password is incorrect",
+  );
+  expect(await me(request)).not.toBeNull();
+  await dialog.getByLabel("Current password").fill(password);
+  await dialog.locator("button.orange").click();
+  await expect(page.getByRole("status")).toHaveText("Password changed");
+  await expect(dialog).toHaveCount(0);
+  // This browser stays signed in, the other one does not.
+  await page.reload();
+  await expect(page.getByText("Sign out")).toBeVisible();
+  expect(await me(request)).toBeNull();
+  await page.getByText("Sign out").click();
+  await signIn(password);
+  await expect(page.getByText("Incorrect email or password")).toBeVisible();
+  await signIn(next);
+  await expect(page.getByText("Sign out")).toBeVisible();
+});

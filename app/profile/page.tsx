@@ -3,11 +3,22 @@ import { cloud } from "@/lib/cloud";
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Copy, Pencil, Trash2, Globe, Lock, LogOut, Plus } from "lucide-react";
+import {
+  Copy,
+  KeyRound,
+  Link2,
+  Pencil,
+  Trash2,
+  Globe,
+  Lock,
+  LogOut,
+  Plus,
+} from "lucide-react";
 import { Build, initial, Score } from "@/lib/board";
 import { api, useStore } from "@/lib/store";
 import {
   adoptBuilds,
+  copyLink,
   listBuilds,
   localList,
   removeBuild,
@@ -18,6 +29,7 @@ import { AuthForm } from "@/components/Auth";
 import { PublishDialog } from "@/components/Publish";
 import { Preview } from "@/components/Board";
 import { Modal } from "@/components/Modal";
+import { PasswordDialog } from "@/components/Password";
 import { Chart } from "@/components/Chart";
 
 function Auth() {
@@ -45,6 +57,8 @@ export default function Profile() {
     [action, set] = useState<{ title: string; b: Build }>(),
     [total, count] = useState(0),
     [device, onDevice] = useState(0),
+    [shown, publish] = useState(0),
+    [locking, lock] = useState(false),
     [busy, wait] = useState(false);
   const router = useRouter();
   const refresh = useCallback(
@@ -53,6 +67,7 @@ export default function Profile() {
         const saved = await listBuilds(atLeast);
         list(saved.items);
         count(saved.total);
+        publish(saved.published);
         onDevice(user ? localList<Build>("builds").length : 0);
         results(await scores());
       } catch {
@@ -98,16 +113,21 @@ export default function Profile() {
             {user.name}
             <span>.</span>
           </h2>
-          <button
-            className="btn outline small"
-            onClick={async () => {
-              await api("logout", "POST");
-              load(initial);
-              useStore.setState({ user: null });
-            }}
-          >
-            Sign out <LogOut size={17} />
-          </button>
+          <div className="flex flex-wrap gap-3">
+            <button className="btn outline small" onClick={() => lock(true)}>
+              Change password <KeyRound size={17} />
+            </button>
+            <button
+              className="btn outline small"
+              onClick={async () => {
+                await api("logout", "POST");
+                load(initial);
+                useStore.setState({ user: null });
+              }}
+            >
+              Sign out <LogOut size={17} />
+            </button>
+          </div>
         </div>
       ) : cloud ? (
         <Auth />
@@ -131,6 +151,25 @@ export default function Profile() {
             Open Studio <Plus size={16} />
           </Link>
         </div>
+        {user && !!shown && (
+          <div className="deviceNote between flex-wrap gap-3">
+            <p>
+              Your author page shows{" "}
+              {shown === 1 ? "1 published build" : shown + " published builds"}.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <Link className="btn small outline" href={"/author/" + user.id}>
+                Open page
+              </Link>
+              <button
+                className="btn small outline"
+                onClick={() => copyLink(location.origin + "/author/" + user.id)}
+              >
+                Copy link <Link2 size={17} />
+              </button>
+            </div>
+          </div>
+        )}
         {!!device && (
           <div className="deviceNote between flex-wrap gap-3">
             <p>
@@ -264,6 +303,9 @@ export default function Profile() {
           <p>Complete a typing test to track your speed and accuracy.</p>
         )}
       </div>
+      {locking && user && (
+        <PasswordDialog user={user} close={() => lock(false)} />
+      )}
       {action?.title === "Publish" && (
         <PublishDialog
           name={action.b.name}

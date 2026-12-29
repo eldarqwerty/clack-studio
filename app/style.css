@@ -2197,3 +2197,73 @@ dialog.wide {
     font-size: 12px;
   }
 }
+
+/* Two sounds side by side in Sound Lab */
+.compareStart {
+  width: 100%;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.compare {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 8px 12px 12px;
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 38px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 10px;
+}
+.pair > button:not(.icon) {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  height: 100%;
+  min-height: 66px;
+  padding: 10px 12px;
+  text-align: left;
+  border-radius: 7px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.pair small {
+  font-size: 12px;
+  color: var(--sub);
+}
+.pair > [aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.instrument .compare p {
+  margin: 0;
+  font-size: 13px;
+}
+@media (hover: none) {
+  .withKeys {
+    display: none;
+  }
+}
+
+/* The page of one author */
+.authorHead {
+  min-width: 0;
+}
+.authorHead h2 {
+  overflow-wrap: anywhere;
+}
+.authorNote {
+  color: var(--sub);
+  margin: 8px 0 20px;
+}
+.authorHead .authorNote {
+  margin-bottom: 0;
+}
+.authorLink:hover {
+  color: var(--accent);
+}
+.deviceNote + .deviceNote {
+  margin-top: 12px;
+}

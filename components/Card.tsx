@@ -1,15 +1,24 @@
 import { ReactNode } from "react";
+import Link from "next/link";
 import { ArrowUpRight, BadgeCheck } from "lucide-react";
 import { Build } from "@/lib/board";
 import { Palette } from "@/components/Common";
 import { Preview } from "@/components/Board";
-export function Author({ user }: { user: Build["user"] }) {
-  return user.official ? (
+// With an id the name leads to the page with all builds of this author.
+export function Author({ user, id }: { user: Build["user"]; id?: string }) {
+  const name = user.official ? (
     <span className="author">
       CLACK Official <BadgeCheck size={15} aria-hidden />
     </span>
   ) : (
     <span className="author">{user.name}</span>
+  );
+  return id ? (
+    <Link className="authorLink" href={"/author/" + id} prefetch={false}>
+      {name}
+    </Link>
+  ) : (
+    name
   );
 }
 // The Gallery card. The publish dialog shows the same one before sending.
@@ -18,7 +27,7 @@ export function Card({
   open,
   children,
 }: {
-  b: Pick<Build, "name" | "configuration" | "user">;
+  b: Pick<Build, "name" | "configuration" | "user" | "author">;
   open?: () => void;
   children?: ReactNode;
 }) {
@@ -47,7 +56,8 @@ export function Card({
       </div>
       <div className="between">
         <span>
-          <Author user={b.user} /> <em> / </em> {c.size ?? "60%"} · {c.switch}
+          <Author user={b.user} id={b.author} /> <em> / </em> {c.size ?? "60%"}{" "}
+          · {c.switch}
         </span>
         <Palette c={c} />
       </div>

@@ -617,6 +617,8 @@ export type Build = {
   liked: boolean;
   hidden?: boolean;
   mine?: boolean;
+  // The id of the author page.
+  author?: string;
   reports?: string[];
 };
 export type User = {
