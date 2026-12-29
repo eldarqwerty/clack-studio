@@ -156,6 +156,51 @@ describe("CLACK 2", () => {
     expect(d.x + d.side).toBeCloseTo(60);
     expect(d.y + d.side).toBeCloseTo(70);
   });
+  it("fits the knob and display inside the usual case", () => {
+    for (const size of sizes)
+      for (const knob of [false, true])
+        for (const lcd of [false, true]) {
+          const plain = boardFor(size),
+            board = boardFor(size, { knob, lcd }),
+            name = size + (knob ? " knob" : "") + (lcd ? " display" : "");
+          expect([board.width, board.depth]).toEqual([
+            plain.width,
+            plain.depth,
+          ]);
+          expect(!!board.knob, name).toBe(knob);
+          expect(!!board.lcd, name).toBe(lcd);
+          if (board.knob)
+            expect([board.knob.x + 0.5, board.knob.z - 0.5]).toEqual([
+              board.width / 2,
+              -board.depth / 2,
+            ]);
+          const parts = [
+            ...board.keys,
+            ...[board.knob, board.lcd].filter((p) => !!p),
+          ];
+          parts.forEach((a, i) => {
+            expect(Math.abs(a.x) + a.w / 2).toBeLessThan(
+              board.width / 2 + 0.001,
+            );
+            expect(Math.abs(a.z) + a.h / 2).toBeLessThan(
+              board.depth / 2 + 0.001,
+            );
+            for (const b of parts.slice(i + 1))
+              expect(
+                Math.abs(a.x - b.x) >= (a.w + b.w) / 2 - 0.001 ||
+                  Math.abs(a.z - b.z) >= (a.h + b.h) / 2 - 0.001,
+                name,
+              ).toBe(true);
+          });
+          // Only navigation keys give way. Typing and Win keys always stay.
+          for (const code of plain.codes)
+            if (!board.codes.has(code))
+              expect(["End", "PageDown", "PageUp", "Pause"], name).toContain(
+                code,
+              );
+          expect(plain.keys.length - board.keys.length).toBeLessThanOrEqual(3);
+        }
+  });
   it("keeps the switches of official builds when the list grows", () => {
     expect(presets.map((p) => p.config.switch)).toEqual([
       "Creamy Yellow",

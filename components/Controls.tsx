@@ -13,7 +13,7 @@ export function LayoutPicker() {
       <div className="between">
         <b>Layout</b>
         <small>
-          {layoutNames[c.size]} · {boardFor(c.size).keys.length} keys
+          {layoutNames[c.size]} · {boardFor(c.size, c).keys.length} keys
         </small>
       </div>
       <div className="segments" role="group" aria-label="Keyboard size">

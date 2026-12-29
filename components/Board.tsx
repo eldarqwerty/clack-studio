@@ -3,7 +3,14 @@ import { engravingFor, hasIcon, winSquares } from "@/lib/legends";
 import type { Session } from "@/lib/session";
 import { memo, Component, ReactNode, useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
-import { Config, Key, boardFor, caseColor, color } from "@/lib/board";
+import {
+  Config,
+  Key,
+  boardFor,
+  caseColor,
+  color,
+  metalColors,
+} from "@/lib/board";
 import { keyDown, keyUp, pressed } from "@/lib/store";
 export type View =
   "Studio" | "Top" | "Side" | "Isometric" | "Zoom in" | "Zoom out";
@@ -48,7 +55,7 @@ export function Preview({
   c: Config;
   interactive?: boolean;
 }) {
-  const { width: w, depth: d, keys } = boardFor(c.size);
+  const { width: w, depth: d, keys, knob, lcd } = boardFor(c.size, c);
   const [, repaint] = useState(0);
   useEffect(() => {
     if (interactive) {
@@ -103,6 +110,22 @@ export function Preview({
         rx=".1"
         opacity=".2"
       />
+      {lcd && (
+        <rect
+          x={lcd.x - lcd.w / 2 + 0.04}
+          y={lcd.z - lcd.h / 2 + 0.04}
+          width={lcd.w - 0.08}
+          height={lcd.h - 0.08}
+          rx=".1"
+          fill="#151619"
+        />
+      )}
+      {knob && (
+        <>
+          <circle cx={knob.x} cy={knob.z} r=".49" fill="#00000055" />
+          <circle cx={knob.x} cy={knob.z} r=".45" fill={metalColors[c.metal]} />
+        </>
+      )}
       {keys.map((k) => (
         <g
           key={k.code}
@@ -200,14 +223,14 @@ function Board(props: Props) {
     <div
       ref={holder}
       data-size={props.c.size ?? "60%"}
-      data-keys={boardFor(props.c.size).keys.length}
+      data-keys={boardFor(props.c.size, props.c).keys.length}
       className={"board " + (props.hero ? "heroBoard" : "")}
     >
       {failed ? (
         <div
           className="fallback"
           onPointerDown={(e) => {
-            const k = boardFor(props.c.size).keys.find(
+            const k = boardFor(props.c.size, props.c).keys.find(
               (k) =>
                 k.code === (e.target as Element).closest("g")?.dataset.code,
             );

@@ -283,11 +283,8 @@ function caps(keys: Key[], c: Config, grain: T.Texture) {
 }
 export function makeBoard(initial: Config) {
   const size = initial.size,
-    extra = initial.lcd || initial.knob ? 2.45 : 0;
-  const layout = boardFor(size),
-    W = layout.width + extra,
-    D = layout.depth,
-    keys = layout.keys.map((k) => ({ ...k, x: k.x - extra / 2 }));
+    layout = boardFor(size, initial),
+    { width: W, depth: D, keys } = layout;
   const root = new T.Group(),
     layers = Array.from({ length: 6 }, () => new T.Group());
   const [tops, switches, plate, pcb, foam, base] = layers;
@@ -408,7 +405,7 @@ export function makeBoard(initial: Config) {
   );
   box(base, silver, -W / 2 + 1.05, -0.28, -D / 2 - 0.35, 0.46, 0.055, 0.024);
   // Fill the spaces between key clusters with the case material.
-  if (extra || size !== "60%") {
+  if (layout.knob || layout.lcd || size !== "60%") {
     const field = new T.Shape();
     rect(field, 0, 0, W + 0.21, D + 0.21, 0.09);
     const slots = new Map<number, Key[]>();
@@ -418,7 +415,7 @@ export function makeBoard(initial: Config) {
     }
     for (const [z, line] of slots) {
       const runs: { l: number; r: number; h: number }[] = [];
-      for (const k of line.sort((a, b) => a.x - b.x)) {
+      for (const k of line.toSorted((a, b) => a.x - b.x)) {
         const prev = runs.at(-1),
           l = k.x - k.w / 2,
           r = k.x + k.w / 2;
@@ -495,7 +492,7 @@ export function makeBoard(initial: Config) {
   base.add(logo);
   const underside = new T.Group();
   base.add(underside);
-  const accessories = hardware(base, initial, (W - extra) / 2, -D / 2 + 1.04);
+  const accessories = hardware(base, layout);
   const labels = printing(keys, cap.atlas, logoMap, () =>
     window.dispatchEvent(new Event("clack")),
   );

@@ -797,3 +797,39 @@ test("a key waits for its recording instead of a synthesized stand-in", async ({
     })
     .toBe(2);
 });
+
+test("the knob and display fit the case and the knob sets the volume", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/studio");
+  const board = page.locator(".stage .board"),
+    canvas = board.locator("canvas");
+  await expect(canvas).toBeVisible();
+  await expect(board).toHaveAttribute("data-keys", "82");
+  await page.getByRole("button", { name: "Details", exact: true }).click();
+  await page.getByLabel("Rotary knob").check();
+  await expect(board).toHaveAttribute("data-keys", "82");
+  await page.getByLabel("LCD display").check();
+  await expect(board).toHaveAttribute("data-keys", "80");
+  await expect(canvas).toBeVisible();
+  await page.waitForTimeout(1500);
+  const volume = () =>
+    page.evaluate(
+      () => JSON.parse(localStorage.getItem("clack-v1") || "{}").volume,
+    );
+  const before = await volume(),
+    box = (await canvas.boundingBox())!;
+  // Search the upper right corner of the case for the knob.
+  search: for (let y = 0.15; y < 0.45; y += 0.025)
+    for (let x = 0.7; x < 0.98; x += 0.02) {
+      await page.mouse.move(box.x + box.width * x, box.y + box.height * y);
+      await page.mouse.wheel(0, 100);
+      if ((await volume()) !== before) break search;
+    }
+  expect(await volume()).toBeLessThan(before);
+  await page.reload();
+  await expect(board).toHaveAttribute("data-keys", "80");
+  expect(errors).toEqual([]);
+});

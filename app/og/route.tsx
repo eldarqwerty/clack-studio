@@ -1,7 +1,15 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
-import { boardFor, caseColor, color, Config, initial, Key } from "@/lib/board";
+import {
+  boardFor,
+  caseColor,
+  color,
+  Config,
+  initial,
+  Key,
+  metalColors,
+} from "@/lib/board";
 import { engravingFor, hasIcon, winSquares } from "@/lib/legends";
 import { readDesign, readName } from "@/lib/link";
 import { published } from "@/lib/published";
@@ -100,7 +108,7 @@ function Cap({ k, c, u }: { k: Key; c: Config; u: number }) {
   );
 }
 function Keyboard({ c }: { c: Config }) {
-  const { width, depth, keys } = boardFor(c.size);
+  const { width, depth, keys, knob, lcd } = boardFor(c.size, c);
   const u = Math.min(1060 / (width + 0.6), 345 / (depth + 0.6)),
     w = (width + 0.6) * u,
     h = (depth + 0.6) * u,
@@ -152,6 +160,31 @@ function Keyboard({ c }: { c: Config }) {
           top: h / 2,
         }}
       >
+        {[
+          lcd && { ...lcd, gap: 0.04, radius: 0.1, background: "#151619" },
+          knob && {
+            ...knob,
+            gap: 0.05,
+            radius: 0.5,
+            background: metalColors[c.metal],
+          },
+        ].map(
+          (part, i) =>
+            part && (
+              <div
+                key={i}
+                style={{
+                  position: "absolute",
+                  left: (part.x - part.w / 2 + part.gap) * u,
+                  top: (part.z - part.h / 2 + part.gap) * u,
+                  width: (part.w - part.gap * 2) * u,
+                  height: (part.h - part.gap * 2) * u,
+                  borderRadius: part.radius * u,
+                  background: part.background,
+                }}
+              />
+            ),
+        )}
         {keys.map((k) => (
           <Cap key={k.code} k={k} c={c} u={u} />
         ))}

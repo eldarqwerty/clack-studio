@@ -88,7 +88,7 @@ export default function Home() {
           <div className="spec">
             <strong>{c.size} MECHANICAL KEYBOARD</strong>
             <span>
-              {boardFor(c.size).keys.length} KEYS <em>/</em> HOT-SWAPPABLE
+              {boardFor(c.size, c).keys.length} KEYS <em>/</em> HOT-SWAPPABLE
             </span>
           </div>
           <div className="dock">

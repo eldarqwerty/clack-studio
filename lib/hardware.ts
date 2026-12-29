@@ -1,10 +1,15 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { Config } from "./board";
+import { boardFor, Config, metalColors } from "./board";
 import { scope } from "./audio";
 import { currentWpm, useStore } from "./store";
 
-export function hardware(base: T.Group, initial: Config, x: number, z: number) {
+// The panel is drawn at this many pixels per key.
+const dots = 212;
+export function hardware(
+  base: T.Group,
+  { knob, lcd }: ReturnType<typeof boardFor>,
+) {
   const gear = new T.Group();
   const alloy = new T.MeshStandardMaterial({
     metalness: 0.84,
@@ -17,8 +22,11 @@ export function hardware(base: T.Group, initial: Config, x: number, z: number) {
   });
   const lamp = new T.MeshBasicMaterial();
   const panel = document.createElement("canvas");
-  panel.width = 320;
-  panel.height = 208;
+  const W = (panel.width = Math.round((lcd?.w ?? 1) * dots)),
+    H = (panel.height = Math.round((lcd?.h ?? 1) * dots)),
+    cx = W / 2,
+    cy = H / 2,
+    tall = H > W;
   const ctx = panel.getContext("2d")!;
   const map = new T.CanvasTexture(panel);
   map.colorSpace = T.SRGBColorSpace;
@@ -29,20 +37,25 @@ export function hardware(base: T.Group, initial: Config, x: number, z: number) {
     emissiveMap: map,
     emissive: 0xffffff,
   });
-  if (initial.lcd) {
+  if (lcd) {
+    // Raised almost to the keycaps, so the row in front does not hide it.
     const bezel = new T.Mesh(
-      new RoundedBoxGeometry(2.17, 0.2, 1.5, 3, 0.095),
+      new RoundedBoxGeometry(lcd.w - 0.07, 0.56, lcd.h - 0.07, 3, 0.09),
       black,
     );
-    bezel.position.set(x, 0.355, z);
+    bezel.position.set(lcd.x, 0.52, lcd.z);
     base.add(bezel);
-    const display = new T.Mesh(new T.PlaneGeometry(1.96, 1.275), glass);
-    display.position.set(x, 0.46, z);
+    const display = new T.Mesh(
+      new T.PlaneGeometry(lcd.w - 0.17, lcd.h - 0.17),
+      glass,
+    );
+    display.position.set(lcd.x, 0.805, lcd.z);
     display.rotation.x = -Math.PI / 2;
     base.add(display);
   }
-  if (initial.knob) {
-    gear.position.set(x, 0.28, z + (initial.lcd ? 1.95 : 0));
+  if (knob) {
+    gear.position.set(knob.x + 0.03, 0.25, knob.z - 0.03);
+    gear.scale.set(0.64, 0.98, 0.64);
     base.add(gear);
     const outline = [
       [0, 0],
@@ -93,15 +106,7 @@ export function hardware(base: T.Group, initial: Config, x: number, z: number) {
     last = -1,
     phase = 0;
   function configure(c: Config) {
-    alloy.color.set(
-      {
-        Silver: "#dadfe3",
-        Black: "#343438",
-        Gold: "#ffc25a",
-        Orange: "#ff611a",
-        "Brushed Aluminum": "#a4a5a4",
-      }[c.metal],
-    );
+    alloy.color.set(metalColors[c.metal]);
     alloy.roughness = c.metal === "Brushed Aluminum" ? 0.54 : 0.24;
     glass.emissiveIntensity = c.luminance;
     lamp.color.set(useStore.getState().muted ? "#ff3626" : c.displayColor);
@@ -118,31 +123,45 @@ export function hardware(base: T.Group, initial: Config, x: number, z: number) {
       lamp.color.set(muted ? "#ff3626" : c.displayColor);
       last = -1;
     }
-    if (!c.lcd || now - last < 0.048) return;
+    if (!lcd || now - last < 0.048) return;
     const speed = currentWpm();
     phase += Math.min(0.12, now - last) * (1.5 + speed * 0.19);
     last = now;
     ctx.fillStyle = "#07090c";
-    ctx.fillRect(0, 0, 320, 208);
+    ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = ctx.strokeStyle = c.displayColor;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    function text(value: string, size = 60, y = 108) {
+    // Positions are measured from the middle of the panel.
+    function text(value: string, size = 60, y = 4) {
       ctx.font = "bold " + size + "px monospace";
-      ctx.fillText(value, 160, y, 292);
+      ctx.fillText(value, cx, cy + y, W - 24);
+    }
+    // Words run along the longer side of the panel.
+    function words(value: string, size: number) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      if (tall) ctx.rotate(-Math.PI / 2);
+      ctx.font = "bold " + size + "px monospace";
+      ctx.fillText(value, 0, 4, Math.max(W, H) - 24);
+      ctx.restore();
     }
     const date = new Date();
     if (now < until) {
-      text(muted ? "MUTED" : Math.round(100 * volume) + "%", 64, 82);
-      ctx.fillRect(30, 147, 260 * Math.max(0, v), 10);
+      text(muted ? "MUTED" : Math.round(100 * volume) + "%", 64, -22);
+      ctx.fillRect(24, cy + 43, (W - 48) * Math.max(0, v), 10);
     } else
       switch (c.face) {
-        case "Digital Clock":
-          text(date.toLocaleTimeString("en-GB"), 58);
+        case "Digital Clock": {
+          const parts = date.toLocaleTimeString("en-GB").split(":");
+          if (W > H) text(parts.join(":"), 84);
+          else if (tall) parts.forEach((p, i) => text(p, 104, (i - 1) * 116));
+          else text(parts.slice(0, 2).join(":"), 66);
           break;
+        }
         case "Analog Clock": {
           ctx.save();
-          ctx.translate(160, 104);
+          ctx.translate(cx, cy);
           for (let i = 0; i < 12; i++) {
             ctx.fillRect(-3, -96, 6, 11);
             ctx.rotate(Math.PI / 6);
@@ -161,16 +180,18 @@ export function hardware(base: T.Group, initial: Config, x: number, z: number) {
           break;
         }
         case "Current WPM":
-          text(String(speed), 92, 82);
-          text("WPM", 30, 158);
+          text(String(speed), 92, -22);
+          text("WPM", 30, 54);
           break;
         case "Audio Visualizer": {
           const meter = scope();
           freq.fill(0);
           meter?.getByteFrequencyData(freq);
-          for (let i = 0; i < 32; i++) {
-            const h = 4 + freq[Math.floor(i * i * 0.42)] * 0.68;
-            ctx.fillRect(3 + 10 * i, 190 - h, 7, h);
+          const bars = Math.floor((W - 16) / 10);
+          for (let i = 0; i < bars; i++) {
+            const band = (i * 32) / bars,
+              h = 4 + freq[Math.floor(band * band * 0.42)] * 0.0033 * H;
+            ctx.fillRect(9 + 10 * i, H - 18 - h, 7, h);
           }
           break;
         }
@@ -188,31 +209,49 @@ export function hardware(base: T.Group, initial: Config, x: number, z: number) {
             "##.......##",
             "  #######  ",
           ];
-          const left = 96 + Math.round(Math.sin(now * 1.45) * 12);
+          const left = cx - 64 + Math.round(Math.sin(now * 1.45) * 12),
+            up = cy - 104;
           rows.forEach((row, j) =>
             [...row].forEach((p, i) => {
               if (p === "#" && !(blink && j === 4))
-                ctx.fillRect(left + i * 12, 22 + j * 12 - frame * 4, 12, 12);
+                ctx.fillRect(
+                  left + i * 12,
+                  up + 22 + j * 12 - frame * 4,
+                  12,
+                  12,
+                );
             }),
           );
           for (let i = 0; i < 2; i++) {
-            const y = 139 + (i === frame ? 0 : 17);
+            const y = up + 139 + (i === frame ? 0 : 17);
             ctx.fillRect(left + 12 + i * 72, y, 36, 18);
           }
-          ctx.fillRect(43, 181, 234, 5);
+          ctx.fillRect(cx - 84, up + 181, 168, 5);
           break;
         }
-        case "Pixel Animation":
-          for (let i = 0; i < 22; i++)
-            for (let j = 0; j < 13; j++)
-              if (Math.sin(Math.hypot(i - 11, j - 6) * 1.1 - now * 3) > 0.15)
-                ctx.fillRect(8 + i * 14, 12 + j * 14, 11, 11);
+        case "Pixel Animation": {
+          const columns = Math.floor((W - 16) / 14),
+            lines = Math.floor((H - 16) / 14);
+          for (let i = 0; i < columns; i++)
+            for (let j = 0; j < lines; j++)
+              if (
+                Math.sin(
+                  Math.hypot(i - columns / 2, j - lines / 2) * 1.1 - now * 3,
+                ) > 0.15
+              )
+                ctx.fillRect(
+                  cx + (i - columns / 2) * 14,
+                  cy + (j - lines / 2) * 14,
+                  11,
+                  11,
+                );
           break;
+        }
         case "Custom Text":
-          text(c.displayText);
+          words(c.displayText, 72);
           break;
         default:
-          text("CLACK", 84);
+          words("CLACK", 96);
       }
     map.needsUpdate = true;
   }

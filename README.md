@@ -28,7 +28,7 @@ Open ASMR or follow the link in Sound Lab. Press Play to start a continuous typi
 
 ![Tokyo Midnight with the Pixel Cat LCD and rotary knob](docs/tokyo.png)
 
-The default layout is 75% with 82 keys. Switch to 60% (61), 65% (68), 80% (87) or [100% (104)](docs/full-size.png) using the size selector. Color presets retain the layout and sound. Older shared designs and saved builds without a size open in their original 60% layout.
+The default layout is 75% with 82 keys. The knob takes the upper right corner and the display a free spot next to the keys, so the case keeps its size. On small layouts a few navigation keys make room for them. Switch to 60% (61), 65% (68), 80% (87) or [100% (104)](docs/full-size.png) using the size selector. Color presets retain the layout and sound. Older shared designs and saved builds without a size open in their original 60% layout.
 
 [Studio controls](docs/studio.png) · [Mobile layout](docs/mobile.png)
 
