@@ -156,6 +156,12 @@ export const recordings: Partial<Record<Switch, Recording>> = {
     ],
   },
 };
+// Only recorded switches are offered. A build that already uses a synthesized
+// one keeps it, so it stays in the list while that build is open.
+export function offered(current: Switch): Switch[] {
+  const recorded = Object.keys(recordings) as Switch[];
+  return recordings[current] ? recorded : [current, ...recorded];
+}
 const rate = 48000;
 const loads = new Map<Switch, Promise<boolean>>();
 const buffers = new Map<Switch, AudioBuffer>();

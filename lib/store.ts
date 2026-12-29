@@ -128,9 +128,16 @@ export function hydrate() {
   try {
     const raw = JSON.parse(localStorage.getItem("clack-v1") || "{}");
     const cfg = configSchema.safeParse(raw.c);
+    // The first keyboard used to have a synthesized switch. Nobody chose it,
+    // so an untouched copy starts with the new one.
+    const untouched =
+      cfg.success &&
+      !raw.id &&
+      JSON.stringify(cfg.data) ===
+        JSON.stringify({ ...initial, switch: "Creamy Yellow" });
     if (cfg.success)
       useStore.setState({
-        c: cfg.data,
+        c: untouched ? initial : cfg.data,
         name: raw.name,
         id: raw.id,
         live: raw.live === true,

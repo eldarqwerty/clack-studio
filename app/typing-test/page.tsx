@@ -12,6 +12,7 @@ import { RotateCcw, ArrowRight } from "lucide-react";
 import Board, { Preview } from "@/components/Board";
 import { Chart } from "@/components/Chart";
 import { useStore, keyDown, keyUp } from "@/lib/store";
+import { audioBus } from "@/lib/audio";
 import { modes, metrics, consistency, passage, physical } from "@/lib/typing";
 import { record, scores } from "@/lib/library";
 import { Score } from "@/lib/board";
@@ -332,7 +333,15 @@ export default function Typing() {
                   : ""}
             </small>
           </div>
-          <div className="typeBox" onClick={() => input.current?.focus()}>
+          <div
+            className="typeBox"
+            onClick={() => {
+              // Phones allow sound from this tap, not from the typing itself.
+              const { muted, volume } = useStore.getState();
+              if (!muted && volume) audioBus();
+              input.current?.focus();
+            }}
+          >
             <Words text={text} typed={typed} />
             <input
               ref={input}

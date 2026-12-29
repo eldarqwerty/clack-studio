@@ -78,10 +78,11 @@ test("configurator, audio, typing and gallery", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(() => {
-    const start = OscillatorNode.prototype.start;
-    OscillatorNode.prototype.start = function (time) {
-      document.body.dataset.audio = "yes";
-      return start.call(this, time);
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      // Longer than a second means a recording, not the synthesized noise.
+      if (this.buffer!.duration > 1) document.body.dataset.audio = "yes";
+      return start.apply(this, args);
     };
   });
   await page.goto("/");
@@ -105,7 +106,7 @@ test("configurator, audio, typing and gallery", async ({ page }) => {
   await board.click();
   await expect(page.locator(".colorField").first()).not.toHaveText(/Main keys/);
   await page.getByRole("button", { name: /Switches/ }).click();
-  await page.getByRole("button", { name: /Clicky/ }).click();
+  await page.getByRole("button", { name: /Topre Purple Hybrid/ }).click();
   await expect(page.locator("body")).toHaveAttribute("data-audio", "yes");
   await page.getByText("Exploded view").click();
   await expect(page.getByText("Acoustic foam")).toBeVisible();
@@ -248,7 +249,7 @@ test("audio output, simultaneous keypresses and muted playback", async ({
   await page.goto("/sound-lab");
   const keyboard = page.locator(".board canvas");
   await expect(keyboard).toBeVisible();
-  await page.getByRole("button", { name: /Tactile/ }).click();
+  await page.getByRole("button", { name: /Gateron Yellow/ }).click();
   await expect(page.locator("body")).toHaveAttribute("data-wave", "yes");
   await page.waitForTimeout(1600);
   const snap = async () => (await keyboard.screenshot()).toString("base64");
@@ -349,13 +350,15 @@ test("recorded switches load on demand and fall back to synthesis", async ({
   });
   await page.goto("/sound-lab");
   await expect(page.locator(".board canvas")).toBeVisible();
-  expect(files).toEqual([]);
+  // Only the switch in use is loaded.
+  const first = "/sounds/keychron-k10-linear.wav";
+  await expect.poll(() => files).toEqual([first]);
   await page.getByRole("button", { name: /EG Oreo/ }).click();
   await expect.poll(async () => (await counts()).recorded).toBe(2);
   await page.keyboard.press("Space");
   await expect.poll(async () => (await counts()).recorded).toBe(4);
   expect((await counts()).synth).toBe(0);
-  expect(files).toEqual(["/sounds/eg-oreo.wav"]);
+  expect(files).toEqual([first, "/sounds/eg-oreo.wav"]);
   await expect(page.getByText("Real recording.")).toBeVisible();
   await page.route("**/sounds/*.wav", (route) => route.abort());
   await page.getByRole("button", { name: /Topre Purple Hybrid/ }).click();
@@ -475,4 +478,183 @@ test("the theme switch is only in the header and is remembered", async ({
       expect(box.x + box.width).toBeLessThanOrEqual(width);
     }
   }
+});
+
+test("a phone that allows sound only after a touch plays the keys", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 412, height: 839 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    const starts: string[] = [];
+    Object.assign(window, { starts });
+    let touched = false;
+    for (const type of ["touchend", "click"])
+      addEventListener(
+        type,
+        () => {
+          touched = true;
+          setTimeout(() => (touched = false));
+        },
+        true,
+      );
+    const Native = AudioContext;
+    window.AudioContext = class extends Native {
+      constructor(options?: AudioContextOptions) {
+        super(options);
+        void this.suspend();
+      }
+      resume() {
+        return touched ? super.resume() : new Promise<void>(() => {});
+      }
+    };
+    for (const node of [AudioBufferSourceNode, OscillatorNode]) {
+      const start = node.prototype.start;
+      node.prototype.start = function (...args: number[]) {
+        starts.push(this.context.state);
+        return start.apply(this, args as [number?]);
+      };
+    }
+  });
+  const states = () =>
+    page.evaluate(() => (window as unknown as { starts: string[] }).starts);
+  await page.goto("/studio");
+  const canvas = page.locator(".stage canvas").first();
+  await expect(canvas).toBeVisible({ timeout: 20000 });
+  await page.waitForTimeout(1500);
+  const box = (await canvas.boundingBox())!;
+  await expect(async () => {
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(300);
+    expect((await states()).length).toBeGreaterThan(0);
+  }).toPass({ timeout: 15000 });
+  await page.goto("/typing-test");
+  await page.locator(".typeBox").tap();
+  await page.keyboard.type("the sound of small things", { delay: 90 });
+  await expect.poll(async () => (await states()).length).toBeGreaterThan(20);
+  // Nothing is queued while the sound is still locked.
+  expect((await states()).every((s) => s === "running")).toBe(true);
+  await context.close();
+});
+
+test("only recorded switches are offered and older builds keep theirs", async ({
+  page,
+}) => {
+  const list = page.getByLabel(/^Switches ·/),
+    names = () => list.locator("option").allTextContents();
+  await page.goto("/sound-lab");
+  await expect(list).toHaveValue("Keychron K10 Linear");
+  expect(await names()).toEqual(Object.keys(recordings));
+  // An untouched keyboard saved before the change gets the new first switch.
+  const open = async (c: object) => {
+    await page.evaluate(
+      (c) =>
+        localStorage.setItem(
+          "clack-v1",
+          JSON.stringify({ c, volume: 0.65, muted: false }),
+        ),
+      c,
+    );
+    await page.reload();
+  };
+  await open({ ...initial, switch: "Creamy Yellow" });
+  await expect(list).toHaveValue("Keychron K10 Linear");
+  await open({ ...initial, shell: "#123456", switch: "Oil King" });
+  await expect(list).toHaveValue("Oil King");
+  expect(await names()).toEqual(["Oil King", ...Object.keys(recordings)]);
+  await expect(page.locator(".simNote")).toContainText("Synthesized");
+  await list.selectOption("Rainy 75");
+  expect(await names()).toEqual(Object.keys(recordings));
+});
+
+test("a phone on its side shows the board beside the text and settings", async ({
+  page,
+}) => {
+  const box = async (selector: string) =>
+    (await page.locator(selector).first().boundingBox())!;
+  for (const [width, height] of [
+    [667, 375],
+    [750, 340],
+    [844, 390],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await expect(page.locator(".heroBoard canvas")).toBeVisible();
+    await page.waitForTimeout(700);
+    const hero = await box(".heroBoard");
+    // The whole opening screen fits, with nothing important under the board.
+    expect(hero.y + hero.height).toBeLessThanOrEqual(height + 1);
+    for (const part of ["h1", ".calls p", ".dock .schemes > div"]) {
+      const b = await box(part);
+      expect(b.y).toBeGreaterThanOrEqual(56);
+      expect(b.y + b.height).toBeLessThanOrEqual(height + 1);
+    }
+    const calls = await box(".calls"),
+      dock = await box(".dock .schemes > div");
+    expect(calls.y + calls.height).toBeLessThanOrEqual(dock.y + 1);
+    await page.goto("/studio");
+    await expect(page.locator(".stage canvas")).toBeVisible();
+    const stage = await box(".stage"),
+      panel = await box("aside");
+    expect(stage.x + stage.width).toBeLessThanOrEqual(panel.x + 1);
+    expect(stage.height).toBeGreaterThan(height - 60);
+    expect((await box(".settings")).height).toBeGreaterThan(80);
+  }
+});
+
+test("a slow device still plays the first press", async ({ page }) => {
+  await page.addInitScript(() => {
+    const Native = AudioContext;
+    window.AudioContext = class extends Native {
+      allowed = false;
+      get state() {
+        return this.allowed ? super.state : "suspended";
+      }
+      async resume() {
+        await new Promise((done) => setTimeout(done, 1000));
+        this.allowed = true;
+        await super.resume();
+      }
+    };
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.buffer!.duration > 1 && this.context.state === "running")
+        document.body.dataset.audio = "yes";
+      return start.apply(this, args);
+    };
+  });
+  const loaded = page.waitForResponse("**/sounds/*.wav");
+  await page.goto("/sound-lab");
+  await (await loaded).finished();
+  await expect(page.locator(".board canvas")).toBeVisible();
+  await page.waitForTimeout(1500);
+  await page.keyboard.press("a");
+  await expect(page.locator("body")).toHaveAttribute("data-audio", "yes", {
+    timeout: 10000,
+  });
+});
+
+test("the waveform shows a recording that loads slowly", async ({ page }) => {
+  await page.addInitScript(() => {
+    const method = AnalyserNode.prototype.getByteTimeDomainData;
+    AnalyserNode.prototype.getByteTimeDomainData = function (samples) {
+      method.call(this, samples);
+      if (samples.some((sample) => Math.abs(sample - 128) > 1))
+        document.body.dataset.wave = "yes";
+    };
+  });
+  await page.route("**/rainy-75.wav", async (route) => {
+    await new Promise((done) => setTimeout(done, 3500));
+    await route.continue();
+  });
+  await page.goto("/sound-lab");
+  await expect(page.locator(".board canvas")).toBeVisible();
+  await page.getByRole("button", { name: /Rainy 75/ }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-wave", "yes", {
+    timeout: 12000,
+  });
 });
