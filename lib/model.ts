@@ -667,7 +667,7 @@ export function makeBoard(initial: Config) {
       plateSkin.needsUpdate = true;
     }
     stem.color.set(specs[c.switch][0]);
-    travel = parseFloat(specs[c.switch][3]) * 0.037;
+    travel = (parseFloat(specs[c.switch][3]) || 4) * 0.037;
     labels.redraw(c);
     accessories.configure(c);
     logo.visible = c.mark;

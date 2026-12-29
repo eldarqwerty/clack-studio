@@ -92,6 +92,7 @@ export function strike(
     chassis[i].gain.value = db;
   });
   const take = takeFor(type, code, release);
+  if (take === null) return;
   if (take) {
     const source = a.createBufferSource(),
       shelf = a.createBiquadFilter(),
@@ -223,6 +224,9 @@ const voices: Record<Switch, number[]> = {
   // Stand-ins while a recording loads or when it is unavailable.
   "Topre Purple Hybrid": [205, 820, 0.3, 0, 0.9, 0.9],
   "EG Oreo": [225, 880, 0.45, 0, 0.85, 0.9],
+  "Keychron K10 Linear": [262, 1420, 0, 0, 0.95, 0.95],
+  "Gateron Yellow (modded)": [226, 1120, 0, 0, 0.9, 0.95],
+  "Rainy 75": [196, 940, 0, 0, 1.15, 0.95],
 };
 // Tuning can be applied independently to every switch.
 const profiles: Record<Tone, number[]> = {

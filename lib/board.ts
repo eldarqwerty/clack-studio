@@ -194,6 +194,9 @@ export const switches = [
   "North Pole",
   "Topre Purple Hybrid",
   "EG Oreo",
+  "Keychron K10 Linear",
+  "Gateron Yellow (modded)",
+  "Rainy 75",
 ] as const;
 export type Switch = (typeof switches)[number];
 export const tones = [
@@ -205,6 +208,8 @@ export const tones = [
   "Muted",
 ] as const;
 export type Tone = (typeof tones)[number];
+// Color, force, sound and travel. Travel is empty when the author of a
+// recording did not state the switch.
 export const specs: Record<Switch, [string, string, string, string]> = {
   Linear: ["#e34129", "45 gf", "Deep & smooth", "4.0 mm"],
   Tactile: ["#a16645", "55 gf", "Warm & rounded", "4.0 mm"],
@@ -222,6 +227,19 @@ export const specs: Record<Switch, [string, string, string, string]> = {
     "4.0 mm",
   ],
   "EG Oreo": ["#d8d6d2", "45 gf", "Everglide · tactile", "4.0 mm"],
+  "Keychron K10 Linear": [
+    "#b8452f",
+    "Switch not named",
+    "Whole keyboard · linear",
+    "",
+  ],
+  "Gateron Yellow (modded)": [
+    "#e3b21f",
+    "Wax, Krytox 205g0",
+    "Technics keyboard",
+    "",
+  ],
+  "Rainy 75": ["#8aa0b4", "Switch not named", "Whole keyboard", ""],
 };
 export const finishes = [
   "Matte Plastic",

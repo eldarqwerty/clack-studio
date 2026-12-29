@@ -1,0 +1,304 @@
+{
+  "version": 1,
+  "format": {
+    "container": "wav",
+    "encoding": "pcm_s16le",
+    "channels": 1,
+    "sampleRateHz": 48000
+  },
+  "credits": "CREDITS.md",
+  "sets": [
+    {
+      "id": "keychron-k10-linear",
+      "keyboard": "Keychron K10",
+      "switch": null,
+      "switchType": "Linear",
+      "license": "CC0-1.0",
+      "missing": [],
+      "files": [
+        {
+          "file": "keychron-k10-linear/press-01.wav",
+          "type": "press",
+          "take": 1,
+          "durationMs": 74.0,
+          "freesoundId": 789628,
+          "startMs": 250.0
+        },
+        {
+          "file": "keychron-k10-linear/release-01.wav",
+          "type": "release",
+          "take": 1,
+          "durationMs": 82.5,
+          "freesoundId": 789628,
+          "startMs": 327.5
+        },
+        {
+          "file": "keychron-k10-linear/press-02.wav",
+          "type": "press",
+          "take": 2,
+          "durationMs": 69.0,
+          "freesoundId": 789628,
+          "startMs": 1176.0
+        },
+        {
+          "file": "keychron-k10-linear/release-02.wav",
+          "type": "release",
+          "take": 2,
+          "durationMs": 86.0,
+          "freesoundId": 789628,
+          "startMs": 1245.0
+        },
+        {
+          "file": "keychron-k10-linear/press-03.wav",
+          "type": "press",
+          "take": 3,
+          "durationMs": 67.0,
+          "freesoundId": 789628,
+          "startMs": 2065.0
+        },
+        {
+          "file": "keychron-k10-linear/release-03.wav",
+          "type": "release",
+          "take": 3,
+          "durationMs": 83.0,
+          "freesoundId": 789628,
+          "startMs": 2135.0
+        },
+        {
+          "file": "keychron-k10-linear/press-04.wav",
+          "type": "press",
+          "take": 4,
+          "durationMs": 70.0,
+          "freesoundId": 789628,
+          "startMs": 3011.0
+        },
+        {
+          "file": "keychron-k10-linear/release-04.wav",
+          "type": "release",
+          "take": 4,
+          "durationMs": 85.5,
+          "freesoundId": 789628,
+          "startMs": 3081.5
+        },
+        {
+          "file": "keychron-k10-linear/press-05.wav",
+          "type": "press",
+          "take": 5,
+          "durationMs": 72.5,
+          "freesoundId": 789628,
+          "startMs": 3997.5
+        },
+        {
+          "file": "keychron-k10-linear/release-05.wav",
+          "type": "release",
+          "take": 5,
+          "durationMs": 86.5,
+          "freesoundId": 789628,
+          "startMs": 4069.5
+        },
+        {
+          "file": "keychron-k10-linear/space.wav",
+          "type": "space",
+          "take": null,
+          "durationMs": 229.0,
+          "freesoundId": 789630,
+          "startMs": 16.0
+        },
+        {
+          "file": "keychron-k10-linear/enter.wav",
+          "type": "enter",
+          "take": null,
+          "durationMs": 239.5,
+          "freesoundId": 789629,
+          "startMs": 14.5
+        }
+      ],
+      "note": "Space and Enter are complete keystrokes with the original decay. The switch model is unspecified.",
+      "pairing": "isolated-keystrokes"
+    },
+    {
+      "id": "rainy-75",
+      "keyboard": "Rainy 75",
+      "switch": null,
+      "switchType": null,
+      "license": "CC0-1.0",
+      "missing": ["space", "enter"],
+      "files": [
+        {
+          "file": "rainy-75/press-01.wav",
+          "type": "press",
+          "take": 1,
+          "durationMs": 95.5,
+          "freesoundId": 815614,
+          "startMs": 31729.5
+        },
+        {
+          "file": "rainy-75/release-01.wav",
+          "type": "release",
+          "take": 1,
+          "durationMs": 76.5,
+          "freesoundId": 815614,
+          "startMs": 31830.5
+        },
+        {
+          "file": "rainy-75/press-02.wav",
+          "type": "press",
+          "take": 2,
+          "durationMs": 93.0,
+          "freesoundId": 815614,
+          "startMs": 33270.0
+        },
+        {
+          "file": "rainy-75/release-02.wav",
+          "type": "release",
+          "take": 2,
+          "durationMs": 82.5,
+          "freesoundId": 815614,
+          "startMs": 33373.5
+        },
+        {
+          "file": "rainy-75/press-03.wav",
+          "type": "press",
+          "take": 3,
+          "durationMs": 93.5,
+          "freesoundId": 815614,
+          "startMs": 55973.5
+        },
+        {
+          "file": "rainy-75/release-03.wav",
+          "type": "release",
+          "take": 3,
+          "durationMs": 82.5,
+          "freesoundId": 815614,
+          "startMs": 56084.5
+        },
+        {
+          "file": "rainy-75/press-04.wav",
+          "type": "press",
+          "take": 4,
+          "durationMs": 93.0,
+          "freesoundId": 815614,
+          "startMs": 56507.0
+        },
+        {
+          "file": "rainy-75/release-04.wav",
+          "type": "release",
+          "take": 4,
+          "durationMs": 64.5,
+          "freesoundId": 815614,
+          "startMs": 56603.5
+        },
+        {
+          "file": "rainy-75/press-05.wav",
+          "type": "press",
+          "take": 5,
+          "durationMs": 96.0,
+          "freesoundId": 815614,
+          "startMs": 57811.0
+        },
+        {
+          "file": "rainy-75/release-05.wav",
+          "type": "release",
+          "take": 5,
+          "durationMs": 85.5,
+          "freesoundId": 815614,
+          "startMs": 57912.5
+        }
+      ],
+      "note": "Space and Enter are not identified by the recordist.",
+      "pairing": "inferred-from-typing"
+    },
+    {
+      "id": "gateron-yellow-modified",
+      "keyboard": "Technics",
+      "switch": "Gateron Yellow (black bottom, MX top, wax and Krytox 205g0)",
+      "switchType": null,
+      "license": "CC0-1.0",
+      "missing": ["space", "enter"],
+      "files": [
+        {
+          "file": "gateron-yellow-modified/press-01.wav",
+          "type": "press",
+          "take": 1,
+          "durationMs": 93.5,
+          "freesoundId": 665075,
+          "startMs": 25628.5
+        },
+        {
+          "file": "gateron-yellow-modified/release-01.wav",
+          "type": "release",
+          "take": 1,
+          "durationMs": 82.5,
+          "freesoundId": 665075,
+          "startMs": 25760.5
+        },
+        {
+          "file": "gateron-yellow-modified/press-02.wav",
+          "type": "press",
+          "take": 2,
+          "durationMs": 90.5,
+          "freesoundId": 665075,
+          "startMs": 35445.5
+        },
+        {
+          "file": "gateron-yellow-modified/release-02.wav",
+          "type": "release",
+          "take": 2,
+          "durationMs": 78.5,
+          "freesoundId": 665075,
+          "startMs": 35539.5
+        },
+        {
+          "file": "gateron-yellow-modified/press-03.wav",
+          "type": "press",
+          "take": 3,
+          "durationMs": 76.0,
+          "freesoundId": 665075,
+          "startMs": 36241.0
+        },
+        {
+          "file": "gateron-yellow-modified/release-03.wav",
+          "type": "release",
+          "take": 3,
+          "durationMs": 85.0,
+          "freesoundId": 665075,
+          "startMs": 36318.0
+        },
+        {
+          "file": "gateron-yellow-modified/press-04.wav",
+          "type": "press",
+          "take": 4,
+          "durationMs": 84.5,
+          "freesoundId": 665075,
+          "startMs": 36611.5
+        },
+        {
+          "file": "gateron-yellow-modified/release-04.wav",
+          "type": "release",
+          "take": 4,
+          "durationMs": 83.5,
+          "freesoundId": 665075,
+          "startMs": 36698.5
+        },
+        {
+          "file": "gateron-yellow-modified/press-05.wav",
+          "type": "press",
+          "take": 5,
+          "durationMs": 87.0,
+          "freesoundId": 665075,
+          "startMs": 36808.0
+        },
+        {
+          "file": "gateron-yellow-modified/release-05.wav",
+          "type": "release",
+          "take": 5,
+          "durationMs": 84.5,
+          "freesoundId": 665075,
+          "startMs": 36896.5
+        }
+      ],
+      "note": "Space and Enter are not identified by the recordist.",
+      "pairing": "inferred-from-typing"
+    }
+  ]
+}

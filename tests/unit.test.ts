@@ -14,7 +14,8 @@ import {
   plates,
   qualities,
 } from "../lib/board";
-import { designPath, pack, readDesign, unpack } from "../lib/link";
+import { pack, sets } from "../scripts/sounds";
+import { designPath, pack as packLink, readDesign, unpack } from "../lib/link";
 describe("ANSI layout", () => {
   const keys = boardFor("60%").keys;
   it("defaults to 75% and accepts previous builds", () => {
@@ -178,11 +179,24 @@ describe("CLACK 2", () => {
       expect(wav.readUInt16LE(22)).toBe(1);
       expect(wav.readUInt32LE(24)).toBe(48000);
       const frames = (wav.length - 44) / 2;
-      expect(r.key.length).toBeGreaterThanOrEqual(7);
+      expect(r.key.length).toBeGreaterThanOrEqual(
+        ["Topre Purple Hybrid", "EG Oreo"].includes(name) ? 7 : 5,
+      );
       expect(r.big.length).toBeGreaterThanOrEqual(3);
       expect(r.space.length).toBeGreaterThanOrEqual(1);
       let end = 0;
-      for (const [press, a, lift, b] of [...r.key, ...r.big, ...r.space]) {
+      // Only the K10 spacebar and Enter are complete keystrokes.
+      const whole = name === "Keychron K10 Linear" ? [r.space, r.enter!] : [];
+      expect(r.enter).toEqual(whole[1]);
+      for (const group of [r.key, r.big, r.space, r.enter ?? []])
+        for (const take of group)
+          expect(take.length).toBe(whole.includes(group) ? 2 : 4);
+      for (const [press, a, lift = press + a, b = 0] of [
+        ...r.key,
+        ...r.big,
+        ...r.space,
+        ...(r.enter ?? []),
+      ]) {
         expect(press).toBeGreaterThanOrEqual(end);
         expect(lift).toBeGreaterThanOrEqual(press + a);
         end = lift + b;
@@ -201,6 +215,26 @@ describe("CLACK 2", () => {
     expect(groupFor("Space")).toBe("space");
     expect(groupFor("NumpadEnter")).toBe("big");
     expect(groupFor("KeyQ")).toBe("key");
+  });
+  it("builds the combined recordings from the takes in the manifest", () => {
+    const names = {
+      "keychron-k10-linear": "Keychron K10 Linear",
+      "gateron-yellow-modified": "Gateron Yellow (modded)",
+      "rainy-75": "Rainy 75",
+    } as const;
+    expect(sets.toSorted()).toEqual(Object.keys(names).toSorted());
+    for (const [id, name] of Object.entries(names)) {
+      const { wav, takes } = pack(id),
+        r = recordings[name]!,
+        file = readFileSync("public" + r.file);
+      expect(r).toMatchObject(takes);
+      expect(wav.length).toBe(file.length);
+      let off = 0;
+      for (let i = 44; i < wav.length; i += 2)
+        off = Math.max(off, Math.abs(wav.readInt16LE(i) - file.readInt16LE(i)));
+      expect(off).toBeLessThanOrEqual(1);
+      expect(r.note).toMatch(/processed/);
+    }
   });
   it("opens builds saved before plates and build quality existed", () => {
     const old: Record<string, unknown> = { ...initial };
@@ -272,7 +306,7 @@ describe("CLACK 2", () => {
   it("keeps every design intact in a short link", () => {
     for (const { config } of [...official, ...presets]) {
       const c = configSchema.parse(config);
-      expect(unpack(pack(c))).toEqual({ ...c, art: {} });
+      expect(unpack(packLink(c))).toEqual({ ...c, art: {} });
       expect(designPath(c, "Name").length).toBeLessThan(2000);
     }
     // A link sent earlier must always open the same design.
