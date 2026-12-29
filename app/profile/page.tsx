@@ -18,7 +18,6 @@ import { AuthForm } from "@/components/Auth";
 import { PublishDialog } from "@/components/Publish";
 import { Preview } from "@/components/Board";
 import { Modal } from "@/components/Modal";
-import { Theme } from "@/components/Header";
 import { Chart } from "@/components/Chart";
 
 function Auth() {
@@ -264,9 +263,6 @@ export default function Profile() {
         ) : (
           <p>Complete a typing test to track your speed and accuracy.</p>
         )}
-      </div>
-      <div className="profileBlock">
-        <Theme />
       </div>
       {action?.title === "Publish" && (
         <PublishDialog
