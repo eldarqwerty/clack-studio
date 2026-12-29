@@ -9,6 +9,7 @@ import { GalleryView, Page, pageSize, reasons } from "@/lib/gallery";
 import { official } from "@/lib/official";
 import { useStore, api } from "@/lib/store";
 import { copyLink, share } from "@/lib/library";
+import { releaseFocus } from "@/components/Common";
 import { Author, Card } from "@/components/Card";
 import Board from "@/components/Board";
 import { Modal } from "@/components/Modal";
@@ -116,6 +117,15 @@ export default function Gallery({
   const rest = cloud ? next !== null : visible.length > shown;
   if (!cloud) visible = visible.slice(0, shown);
   const selected = active && (items.find((b) => b.id === active.id) || active);
+  const heard = selected?.configuration;
+  const stage = useRef(null as HTMLDivElement | null);
+  useEffect(() => {
+    if (!heard) return;
+    useStore.setState({ shown: heard });
+    // Otherwise Space would press the Close button.
+    stage.current?.focus();
+    return () => useStore.setState({ shown: null });
+  }, [heard]);
   function patch(b: Build, updates: Partial<Build>) {
     list((now) =>
       now.map((item) => (item.id === b.id ? { ...item, ...updates } : item)),
@@ -178,7 +188,10 @@ export default function Gallery({
       aria-label={(cloud ? "Like " : "Favorite ") + b.name}
       aria-pressed={b.liked}
       className="like"
-      onClick={() => like(b)}
+      onClick={(e) => {
+        releaseFocus(e);
+        void like(b);
+      }}
     >
       <Heart size={18} fill={b.liked ? "currentColor" : "none"} />
       {cloud && b.likes}
@@ -309,6 +322,11 @@ export default function Gallery({
         <Modal title={selected.name} close={close} wide>
           <div
             className="buildView"
+            ref={stage}
+            tabIndex={-1}
+            onKeyDown={(e) => {
+              if (e.code === "Space") e.preventDefault();
+            }}
             style={{ background: selected.configuration.bg }}
           >
             <Board c={selected.configuration} />
@@ -325,12 +343,16 @@ export default function Gallery({
                 {selected.configuration.switch} /{" "}
                 {finishInfo[selected.configuration.finish][0]}
               </small>
+              <p className="hearNote">Type or press the keys to hear it.</p>
             </div>
             {likeButton(selected)}
             {selected.isPublic && !selected.hidden && (
               <button
                 className="btn outline"
-                onClick={() => copyLink(linkTo(selected))}
+                onClick={(e) => {
+                  releaseFocus(e);
+                  void copyLink(linkTo(selected));
+                }}
               >
                 Copy link <Link2 size={17} />
               </button>

@@ -1545,6 +1545,11 @@ dialog.wide {
 .buildView {
   height: clamp(200px, 50vh, 540px);
   border-radius: 10px;
+  outline: none;
+}
+.hearNote {
+  font-size: 14px;
+  color: var(--sub);
 }
 .profile,
 .testPage {
