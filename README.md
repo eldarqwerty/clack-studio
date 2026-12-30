@@ -1,10 +1,26 @@
-# CLACK 2.0 — Built by you.
+# CLACK
 
-Interactive 3D mechanical keyboard configurator with procedural switch sounds, real-time customization and typing performance analytics.
+**Build a mechanical keyboard in 3D, hear it and type on it.** Everything happens in the browser, and you can start without an account.
 
-![CLACK Model 01 in Retro Cream](docs/home.png)
+**[Open CLACK](https://clack-studio.vercel.app)**
 
-Drag the 82-key Model 01 to rotate it or play a chord on your physical keyboard. Open Studio to paint individual keys, swap switches and separate the assembly into six layers. Changes carry through to Sound Lab and Typing Test.
+[![CLACK Model 01 in Retro Cream](docs/home.png)](https://clack-studio.vercel.app)
+
+## What you can do
+
+- **Design it in Studio.** Five layouts from 60% to 100%, ten palettes, six case materials, keycap profiles, engraving, lighting, a small display and a volume knob. You can paint every key separately.
+- **Look inside.** Drag to rotate the keyboard or pull it apart into six layers.
+- **Hear it in Sound Lab.** Fifteen switches recorded from particular keyboards, six tone settings and a side-by-side comparison.
+- **Relax in ASMR.** Endless typing with rain and other soundscapes, a sleep timer and fullscreen.
+- **Measure yourself in Typing Test.** English and Russian words, WPM, accuracy, consistency and a map of missed keys.
+- **Share it.** Send a link with the whole design inside, or publish the build in the Gallery.
+
+| | |
+|---|---|
+| ![Tokyo Midnight build with a display and a knob](docs/tokyo.png) | ![The keyboard taken apart into layers](docs/assembly.png) |
+| ![Sound Lab](docs/sound-lab.png) | ![Gallery of official designs](docs/gallery.png) |
+
+**Stack:** Next.js, React, TypeScript, Three.js (React Three Fiber), GSAP, Web Audio, Zustand, Prisma, SQLite and PostgreSQL, Vitest, Playwright.
 
 ## Local setup
 
@@ -26,13 +42,9 @@ Open ASMR or follow the link in Sound Lab. Press Play to start a continuous typi
 
 ## Studio
 
-![Tokyo Midnight with the Pixel Cat LCD and rotary knob](docs/tokyo.png)
-
 The default layout is 75% with 82 keys. The knob takes the upper right corner and the display a free spot next to the keys, so the case keeps its size. On small layouts a few navigation keys make room for them. Switch to 60% (61), 65% (68), 80% (87) or [100% (104)](docs/full-size.png) using the size selector. Color presets retain the layout and sound. Older shared designs and saved builds without a size open in their original 60% layout.
 
 [Studio controls](docs/studio.png) · [Mobile layout](docs/mobile.png)
-
-![Keyboard assembly, individual switch housings and PCB](docs/assembly.png)
 
 - Choose from ten palettes, eight complete builds, six case materials (ABS, polycarbonate, anodized aluminum, brushed metal, acrylic and wood), five plates (aluminum, brass, FR4, polycarbonate and POM) and three build levels: Basic, Premium and Custom. Keycaps supports six materials, five profiles, EN/RU engraving, custom ink, spacebar text and image uploads. Details adds a case logo, an LCD with eight modes and a rotary volume knob. Turn it by dragging or scrolling, or press it to mute CLACK. Paint a key by selecting it in Keycaps or use the brush to color several in one stroke.
 - Use the wheel, touch gestures or camera controls to inspect the keyboard. Exploded view includes keycaps, switches, mounting plate, PCB, acoustic foam and the bottom case.
@@ -42,17 +54,21 @@ The default layout is 75% with 82 keys. The knob takes the upper right corner an
 
 ## Sound and typing
 
-![Sound Lab](docs/sound-lab.png)
+Choose a switch, then adjust its tone independently with Stock, Creamy, Thocky, Clacky, Marbly or Muted.
 
-Choose a switch, then adjust its tone independently with Stock, Creamy, Thocky, Clacky, Marbly or Muted. In Sound Lab, Play sample compares the same sequence at three speeds or isolates the spacebar alongside other keys. Compare two sounds puts two keyboards side by side: keep typing and press ← or → to go from one to the other. The fifteen switches on offer are real recordings of particular keyboards, grouped into Creamy, Thocky, Clacky, Tactile, Clicky and Muted. Each one is loaded only when selected and leveled to the same loudness ([sources, edits and licenses](public/sounds/CREDITS.md)). If a file fails to load, a synthesized voice takes over. Nine older sounds, synthesized with filtered noise bursts and decaying resonators, still play in builds that already use them. Their six named profiles use nominal force and travel references from [Akko Yellow](https://en.akkogear.com/product/akko-v3-cream-yellow-pro-switch-45pcs/), [Akko Blue](https://en.akkogear.com/product/akko-v3-cream-blue-pro-switch-45pcs/), [Gateron](https://www.gateron.co/blogs/news/which-gateron-switch-should-i-choose), [Gateron Milky](https://www.gateron.co/products/gateron-switch-tester) and [Cherry](https://www.cherry.de/en-us/product/mx2a-silent-red). Larger keys have a different pitch and return sound. The case and plate add a light tone filter, which is a simulation and not a measurement of those materials. Playback begins after interaction. A lightweight SVG preview replaces WebGL when unavailable.
+- **Listen.** Play sample repeats the same sequence at three speeds or isolates the spacebar alongside other keys.
+- **Compare.** Compare two sounds puts two keyboards side by side: keep typing and press ← or → to go from one to the other.
+- **Recordings.** The fifteen switches on offer are recordings of particular keyboards, grouped into Creamy, Thocky, Clacky, Tactile, Clicky and Muted. Each one loads only when selected and is leveled to the same loudness. [Sources, edits and licenses](public/sounds/CREDITS.md).
+- **Fallback.** If a file fails to load, a synthesized voice takes over. Nine older synthesized sounds still play in builds that already use them.
+- **Simulation.** Larger keys have a different pitch and return sound. The case and plate add a light tone filter, which is not a measurement of those materials.
+
+Playback begins after interaction. A lightweight SVG preview replaces WebGL when it is unavailable. The six named profiles of the older sounds use nominal force and travel references from [Akko Yellow](https://en.akkogear.com/product/akko-v3-cream-yellow-pro-switch-45pcs/), [Akko Blue](https://en.akkogear.com/product/akko-v3-cream-blue-pro-switch-45pcs/), [Gateron](https://www.gateron.co/blogs/news/which-gateron-switch-should-i-choose), [Gateron Milky](https://www.gateron.co/products/gateron-switch-tester) and [Cherry](https://www.cherry.de/en-us/product/mx2a-silent-red).
 
 [Typing Test](docs/typing.png) uses local English and Russian word lists. Choose 15, 30 or 60 seconds, or 25 or 50 words. The first character starts the test. WPM uses correct characters in the final entry divided by five and elapsed minutes. Raw WPM counts all character attempts. Accuracy includes corrected mistakes. Consistency reflects the variation in per-second keystroke counts. The heatmap shows which expected keys were missed.
 
 Only summary statistics are stored. Typed strings and error maps stay in memory. The profile shows history, best and average scores.
 
 ## Accounts and gallery
-
-![Gallery of official designs](docs/gallery.png)
 
 Guests save designs and results in their current browser. Create an account in Profile for server-side storage, publishing and likes. After signing in, Profile offers to add the builds saved in this browser to the account.
 
@@ -84,3 +100,7 @@ npm run e2e
 ```
 
 Run browser tests only on a disposable test database, never against production. Playwright starts the production app on port 3051.
+
+## Author
+
+Eldar Kenzhebayev: [GitHub](https://github.com/eldarqwerty), [Telegram](https://t.me/diedfromsymphony)
