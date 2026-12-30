@@ -53,6 +53,9 @@ test("ASMR playback, immersive controls and settings", async ({ page }) => {
   await expect
     .poll(levels)
     .toEqual({ ...before, ambient: "Ocean Waves", ambientLevel: 0.75 });
+  // The typing can be made louder than recorded, right from the main bar.
+  await page.getByLabel("Typing volume").fill("1.6");
+  await expect.poll(async () => (await levels()).keyboard).toBe(1.6);
   await page.getByLabel("Sleep timer").selectOption("5");
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect
@@ -69,6 +72,7 @@ test("ASMR playback, immersive controls and settings", async ({ page }) => {
   await page.reload();
   await expect(page.getByLabel("Pattern")).toHaveValue("Spacebar ASMR");
   await expect(page.getByLabel("Lighting")).toHaveValue("Midnight");
+  await expect(page.getByLabel("Typing volume")).toHaveValue("1.6");
   expect(errors).toEqual([]);
 });
 test("Studio renders glass, hardware, engraving and optimized image uploads", async ({
@@ -152,4 +156,94 @@ test("case, plate and build quality change the board and survive a reload", asyn
   for (const name of [/^Wood/, "Custom", /^Brass/])
     await expect(pressed(name)).toHaveAttribute("aria-pressed", "true");
   expect(errors).toEqual([]);
+});
+
+test("the typing test forgives Caps Lock, the layout and a missed letter", async ({
+  page,
+}) => {
+  const en = "qwertyuiop[]asdfghjkl;'zxcvbnm,.",
+    ru = "йцукенгшщзхъфывапролджэячсмитьбю";
+  const swap = (s: string, from: string, to: string) =>
+    [...s].map((c) => to[from.indexOf(c)] ?? c).join("");
+  const right = page.locator(".words .correct"),
+    wrong = page.locator(".words .wrong");
+  const start = async (lang: string) => {
+    await page.goto("/typing-test");
+    if (lang === "RU") await page.getByRole("button", { name: "RU" }).click();
+    await expect(page.locator(".words")).toContainText(
+      lang === "RU" ? /[а-я]/ : /[a-z]/,
+    );
+    await page.getByLabel("Type the words").focus();
+    return (await page.locator(".words").textContent())!.slice(0, 40).trim();
+  };
+  const type = async (s: string) => {
+    for (const ch of s) await page.keyboard.insertText(ch);
+  };
+  for (const [lang, change] of [
+    ["EN", (s: string) => s.toUpperCase()],
+    ["EN", (s: string) => swap(s, en, ru)],
+    ["RU", (s: string) => swap(s, ru, en)],
+  ] as const) {
+    const text = await start(lang);
+    await type(change(text));
+    await expect(right).toHaveCount(text.length);
+    await expect(wrong).toHaveCount(0);
+  }
+  // Leaving the last letter out of the first word spoils only that letter.
+  const text = await start("EN"),
+    end = text.indexOf(" ");
+  await type(text.slice(0, end - 1) + text.slice(end));
+  await expect(wrong).toHaveCount(1);
+  await expect(right).toHaveCount(text.length - 1);
+  // A letter too many waits for Space and moves nothing.
+  const again = await start("EN"),
+    stop = again.indexOf(" ");
+  await type(again.slice(0, stop) + "x");
+  await expect(page.locator(".typeBox")).toHaveClass(/extra/);
+  await type(again.slice(stop));
+  await expect(page.locator(".typeBox")).not.toHaveClass(/extra/);
+  await expect(right).toHaveCount(again.length);
+  await expect(wrong).toHaveCount(0);
+});
+
+test("the ASMR close-up never cuts the board off at the sides", async ({
+  page,
+}) => {
+  // The camera swings for 50 seconds. A faster page clock shows it all sooner.
+  await page.addInitScript(() => {
+    const now = performance.now.bind(performance);
+    performance.now = () => now() * 6;
+  });
+  await page.goto("/asmr");
+  await expect(page.locator(".listenBoard canvas")).toBeVisible();
+  await page.getByLabel("Camera").selectOption("Macro Keycaps");
+  await page.waitForTimeout(1500);
+  const seen = await page.evaluate(async () => {
+    const canvas = document.querySelector<HTMLCanvasElement>(
+        ".listenBoard canvas",
+      )!,
+      small = document.createElement("canvas"),
+      pen = small.getContext("2d", { willReadFrequently: true })!;
+    small.width = 300;
+    small.height = 100;
+    // The columns that the solid board, not its soft shadow, reaches.
+    let left = 300,
+      right = 0;
+    for (const end = Date.now() + 9000; Date.now() < end;) {
+      pen.clearRect(0, 0, 300, 100);
+      pen.drawImage(canvas, 0, 0, 300, 100);
+      const { data } = pen.getImageData(0, 0, 300, 100);
+      for (let i = 3; i < data.length; i += 4)
+        if (data[i] > 235) {
+          const x = ((i - 3) / 4) % 300;
+          left = Math.min(left, x);
+          right = Math.max(right, x);
+        }
+      await new Promise((done) => setTimeout(done, 120));
+    }
+    return { left, right };
+  });
+  expect(seen.left).toBeGreaterThan(0);
+  expect(seen.right).toBeLessThan(299);
+  expect(seen.right - seen.left).toBeGreaterThan(150);
 });

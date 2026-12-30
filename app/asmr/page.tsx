@@ -224,7 +224,6 @@ export default function ASMR() {
   const [hot, cool] = scenes[s.scene];
   const volumes = {
     "Master Volume": muted ? 0 : volume,
-    "Keyboard Volume": s.keyboard,
     "Spacebar Volume": s.space,
   };
   const stamp = remaining
@@ -344,6 +343,18 @@ export default function ASMR() {
                   onChange={(e) => change({ wpm: +e.target.value })}
                 />
               </label>
+              <label className="pace">
+                <small>Typing volume</small>
+                <input
+                  aria-label="Typing volume"
+                  type="range"
+                  min="0"
+                  max="2"
+                  step=".01"
+                  value={s.keyboard}
+                  onChange={(e) => change({ keyboard: +e.target.value })}
+                />
+              </label>
               <Choice
                 title="Ambience"
                 items={ambiences}
@@ -419,9 +430,7 @@ export default function ASMR() {
                       value={v}
                       onChange={(e) =>
                         i
-                          ? change({
-                              [["", "keyboard", "space"][i]]: +e.target.value,
-                            })
+                          ? change({ space: +e.target.value })
                           : sound(+e.target.value)
                       }
                     />
