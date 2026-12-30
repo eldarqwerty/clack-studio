@@ -13,7 +13,14 @@ import Board, { Preview } from "@/components/Board";
 import { Chart } from "@/components/Chart";
 import { useStore, keyDown, keyUp } from "@/lib/store";
 import { audioBus } from "@/lib/audio";
-import { modes, metrics, consistency, passage, physical } from "@/lib/typing";
+import {
+  advance,
+  modes,
+  metrics,
+  consistency,
+  passage,
+  physical,
+} from "@/lib/typing";
 import { record, scores } from "@/lib/library";
 import { Score } from "@/lib/board";
 
@@ -99,6 +106,7 @@ export default function Typing() {
   const [typed, setTyped] = useState(""),
     [elapsed, setTime] = useState(0),
     [results, setResults] = useState<Score[]>([]);
+  const [extra, setExtra] = useState(false);
   const run = useRef(blank()),
     input = useRef<HTMLInputElement>(null);
   const c = useStore((s) => s.c),
@@ -119,6 +127,7 @@ export default function Typing() {
   const reset = useCallback(() => {
     run.current = blank();
     setTyped("");
+    setExtra(false);
     setText(passage(lang, timed ? 340 : parseInt(mode)));
     setTime(0);
     finish(null);
@@ -194,23 +203,29 @@ export default function Typing() {
       tick();
       return;
     }
-    if (!r.start && next) r.start = performance.now();
-    let common = 0;
-    while (common < next.length && r.typed[common] === next[common]) common++;
-    for (let i = common; i < Math.min(next.length, text.length); i++) {
-      r.total++;
-      if (next[i] !== text[i]) {
-        r.errors++;
-        const k = physical(text[i]);
-        r.heat[k] = (r.heat[k] || 0) + 1;
-      }
-      if (matchMedia("(pointer:coarse)").matches) {
-        const k = physical(next[i]);
+    if (matchMedia("(pointer:coarse)").matches) {
+      let same = 0;
+      while (same < next.length && r.typed[same] === next[same]) same++;
+      for (const ch of next.slice(same)) {
+        const k = physical(ch.toLowerCase());
         keyDown(k);
         setTimeout(() => keyUp(k), 105);
       }
     }
-    r.typed = next.slice(0, text.length);
+    const { typed: now, marks } = advance(text, r.typed, next);
+    if (!r.start && marks.length) r.start = performance.now();
+    for (const { at, ok } of marks) {
+      r.total++;
+      if (!ok) {
+        r.errors++;
+        const k = physical(text[at]);
+        r.heat[k] = (r.heat[k] || 0) + 1;
+      }
+    }
+    // The word is over and more letters came: show where Space is due.
+    const last = marks.at(-1);
+    if (last || !now) setExtra(!!last && !last.ok && last.at === now.length);
+    r.typed = now;
     r.correct = [...r.typed].filter((v, i) => v === text[i]).length;
     setTyped(r.typed);
     tick();
@@ -334,7 +349,7 @@ export default function Typing() {
             </small>
           </div>
           <div
-            className="typeBox"
+            className={"typeBox" + (extra ? " extra" : "")}
             onClick={() => {
               // Phones allow sound from this tap, not from the typing itself.
               const { muted, volume } = useStore.getState();

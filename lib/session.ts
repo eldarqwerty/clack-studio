@@ -30,7 +30,8 @@ export const settings = z.object({
   ambient: z.enum(ambiences),
   camera: z.enum(cameras),
   scene: z.enum(Object.keys(scenes) as (keyof typeof scenes)[]),
-  keyboard: gain,
+  // Above 1 the typing is louder than recorded. The limiter keeps it clean.
+  keyboard: z.number().min(0).max(2),
   space: gain,
   ambientLevel: gain,
   timer: z.union([

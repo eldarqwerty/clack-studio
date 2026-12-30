@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { metrics, physical, consistency, passage } from "../lib/typing";
+import {
+  advance,
+  metrics,
+  physical,
+  consistency,
+  passage,
+} from "../lib/typing";
 import {
   sizes,
   boardFor,
@@ -92,6 +98,38 @@ describe("typing metrics", () => {
       rawWpm: 25,
       accuracy: 80,
     }));
+  it("compares keys, not letter case or layout, and keeps words aligned", () => {
+    const text = "the sound of";
+    const type = (keys: string, typed = "") => {
+      const seen: boolean[] = [];
+      for (const ch of keys) {
+        const step = advance(text, typed, typed + ch);
+        typed = step.typed;
+        seen.push(...step.marks.map((m) => m.ok));
+      }
+      return { typed, errors: seen.filter((ok) => !ok).length };
+    };
+    expect(type("THE SOUND OF")).toEqual({ typed: text, errors: 0 });
+    expect(type("еру ыщгтв ща")).toEqual({ typed: text, errors: 0 });
+    expect(advance("звук", "", "pder").typed).toBe("звук");
+    // A real mistake still counts.
+    expect(type("tha")).toEqual({ typed: "tha", errors: 1 });
+    // A missed letter spoils its own word only.
+    expect(type("th sound of")).toEqual({
+      typed: "th\0 sound of",
+      errors: 1,
+    });
+    expect(type("thee sound of")).toEqual({ typed: text, errors: 1 });
+    // Extra spaces do nothing, and Backspace returns into a skipped word.
+    expect(type("  the  s")).toEqual({ typed: "the s", errors: 0 });
+    expect(advance(text, "t\0\0 ", "t\0\0").typed).toBe("t");
+    expect(advance(text, "the so", "the s")).toEqual({
+      typed: "the s",
+      marks: [],
+    });
+    // The text ends where it ends.
+    expect(type("the sound offf").typed).toBe(text);
+  });
   it("handles the idle state and constant typing", () => {
     expect(metrics(0, 0, 0, 0).wpm).toBe(0);
     expect(consistency([6, 6, 6])).toBe(100);
@@ -122,6 +160,14 @@ describe("CLACK 2", () => {
           );
           expect(ms).toBeGreaterThan(0);
         }
+    for (const [keyboard, ok] of [
+      [1, true],
+      [2, true],
+      [2.1, false],
+    ] as const)
+      expect(settings.safeParse({ ...defaultSession, keyboard }).success).toBe(
+        ok,
+      );
     expect(settings.safeParse({ ...defaultSession, wpm: 181 }).success).toBe(
       false,
     );

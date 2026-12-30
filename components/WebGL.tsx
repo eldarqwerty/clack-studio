@@ -315,6 +315,30 @@ function Scene(props: Props) {
     if (hero) target.exp = split;
     const mode = props.cinema,
       t = state.clock.elapsedTime;
+    const { width: w, height: h } = size,
+      aspect = w / h;
+    const mobile = hero && window.innerWidth < 760;
+    const fit = Math.min(
+      (w * (hero ? (mobile ? 0.87 : 0.789) : 0.887)) / (model.width + 1.15),
+      h /
+        Math.max(
+          model.depth + 2.3,
+          hero ? 10.15 : mode ? 10.35 : 8.95,
+          // The height of the turned board on screen, with room for its shadow.
+          mode && w > 760 && !["Top Down", "Side View", "Static"].includes(mode)
+            ? model.depth * 0.95 +
+                model.width * 0.43 +
+                (mode === "Cinematic Auto" ? 3 : 1.2)
+            : !hero
+              ? model.depth * 0.94 + model.width * 0.17 + 1.9
+              : 0,
+        ),
+    );
+    // The closest zoom that keeps the whole board, tilted and turned, in view.
+    const near = Math.min(
+      (w * 0.94) / (model.width * 1.14 * fit),
+      (h * 0.88) / ((model.depth * 0.8 + model.width * 0.14 + 0.9) * fit),
+    );
     if (mode) {
       const orbit = Math.sin(t * 0.145),
         drift = Math.sin(t * 0.091);
@@ -339,8 +363,22 @@ function Scene(props: Props) {
             : macro
               ? 0.18 * orbit
               : orbit * 0.42;
-        target.zoom = macro ? 2.28 + 0.22 * drift : auto ? 1 + 0.12 * orbit : 1;
-        target.px = macro ? model.width * 0.25 * Math.sin(t * 0.125) : 0;
+        target.zoom = macro
+          ? // A phone shows a close-up, larger screens the whole board.
+            Math.min(2.28 + 0.22 * drift, w > 760 ? near : Infinity)
+          : auto
+            ? 1 + 0.12 * orbit
+            : 1;
+        const room =
+          w > 760
+            ? Math.max(
+                0,
+                (w * 0.96) / (fit * target.zoom) - model.width * 1.14,
+              ) / 2
+            : Infinity;
+        target.px = macro
+          ? Math.min(model.width * 0.25, room) * Math.sin(t * 0.125)
+          : 0;
         moving = !top;
       }
     }
@@ -354,25 +392,6 @@ function Scene(props: Props) {
       if (Math.abs(cam[k] - target[k]) > 0.0004) moving = true;
       else cam[k] = target[k];
     }
-    const { width: w, height: h } = size,
-      aspect = w / h;
-    const mobile = hero && window.innerWidth < 760;
-    const fit = Math.min(
-      (w * (hero ? (mobile ? 0.87 : 0.789) : 0.887)) / (model.width + 1.15),
-      h /
-        Math.max(
-          model.depth + 2.3,
-          hero ? 10.15 : mode ? 10.35 : 8.95,
-          // The height of the turned board on screen, with room for its shadow.
-          mode && w > 760 && !["Top Down", "Side View", "Static"].includes(mode)
-            ? model.depth * 0.95 +
-                model.width * 0.43 +
-                (mode === "Cinematic Auto" ? 3 : 1.2)
-            : !hero
-              ? model.depth * 0.94 + model.width * 0.17 + 1.9
-              : 0,
-        ),
-    );
     const exp = cam.exp,
       offset = !hero && w > 620 ? Math.min(2.95, 2100 / w) * exp : 0;
     const scale =
