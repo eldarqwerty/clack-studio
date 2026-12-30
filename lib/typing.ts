@@ -14,6 +14,38 @@ export function passage(lang: string, n: number) {
     () => words[Math.floor(Math.random() * words.length)],
   ).join(" ");
 }
+const gap = "\0";
+// Adds what was typed to the text so far, the way typing tests usually work:
+// only the keys matter, not Caps Lock or the chosen layout; Space leaves an
+// unfinished word, so a missed letter spoils one word and not all the rest; and
+// a letter too many waits for Space. Skipped letters are kept as gaps.
+export function advance(text: string, typed: string, next: string) {
+  const marks: { at: number; ok: boolean }[] = [];
+  let same = 0;
+  while (same < next.length && typed[same] === next[same]) same++;
+  if (same === next.length) {
+    // Backspace into a skipped word returns to its last typed letter.
+    let end = same;
+    while (end && next[end - 1] === gap) end--;
+    return { typed: next.slice(0, end), marks };
+  }
+  let out = typed.slice(0, same);
+  for (const raw of next.slice(same)) {
+    const at = out.length,
+      want = text[at];
+    if (!want) break;
+    const ch = sameKey(raw, text);
+    if (ch === " " && want !== " ") {
+      // Nothing to leave yet: a second Space, or one before the first word.
+      if (!at || text[at - 1] === " ") continue;
+      const end = text.indexOf(" ", at);
+      out +=
+        end < 0 ? gap.repeat(text.length - at) : gap.repeat(end - at) + " ";
+    } else if (ch === want || want !== " ") out += ch;
+    marks.push({ at, ok: ch === want });
+  }
+  return { typed: out, marks };
+}
 export function metrics(
   correct: number,
   attempts: number,
@@ -47,6 +79,12 @@ export function consistency(values: number[]) {
 }
 const en = "qwertyuiop[]asdfghjkl;'zxcvbnm,.";
 const ru = "йцукенгшщзхъфывапролджэячсмитьбю";
+// The letter this key gives in the alphabet of the text.
+function sameKey(ch: string, text: string) {
+  const c = ch.toLowerCase(),
+    [from, to] = /[а-яё]/.test(text) ? [en, ru] : [ru, en];
+  return from.includes(c) ? to[from.indexOf(c)] : c;
+}
 export function physical(ch: string) {
   if (ch === " ") return "Space";
   const c = ru.includes(ch) ? en[ru.indexOf(ch)] : ch;
