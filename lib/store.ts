@@ -6,6 +6,9 @@ import { strike, level } from "./audio";
 import { prepare } from "./recordings";
 type State = {
   c: Config;
+  // Someone's build open in the Gallery. Until it closes, the keys play it and
+  // not the visitor's own design.
+  shown: Config | null;
   past: Config[];
   future: Config[];
   id: string;
@@ -26,6 +29,7 @@ type State = {
 let timer: ReturnType<typeof setTimeout>;
 export const useStore = create<State>((set, get) => ({
   c: initial,
+  shown: null,
   past: [],
   future: [],
   name: "My Model 01",
@@ -62,6 +66,10 @@ export const useStore = create<State>((set, get) => ({
     timer = setTimeout(() => set({ notice: "" }), 2900);
   },
 }));
+const playing = () => {
+  const { shown, c } = useStore.getState();
+  return shown ?? c;
+};
 export const pressed = new Set<string>();
 const pressTime = new Map<string, number>();
 const held = new Set<string>();
@@ -78,14 +86,15 @@ export function currentWpm() {
   return taps.length * 2;
 }
 export function keyDown(code: string) {
-  const design = useStore.getState().c;
+  const design = playing();
   if (!boardFor(design.size, design).codes.has(code) || held.has(code)) return;
   currentWpm();
   taps.push(performance.now());
   held.add(code);
   pressed.add(code);
   pressTime.set(code, performance.now());
-  const { muted, volume, c } = useStore.getState();
+  const { muted, volume } = useStore.getState(),
+    c = playing();
   if (!muted) strike(c.switch, code, false, volume, c.tone, c);
   window.dispatchEvent(new Event("clack"));
 }
@@ -102,7 +111,8 @@ export function keyUp(code: string) {
   const delay = 92 - performance.now() + started;
   if (delay > 0) setTimeout(lift, delay);
   else lift();
-  const { muted, volume, c } = useStore.getState();
+  const { muted, volume } = useStore.getState(),
+    c = playing();
   if (!muted) strike(c.switch, code, true, volume, c.tone, c);
   window.dispatchEvent(new Event("clack"));
 }
@@ -151,19 +161,19 @@ export function hydrate() {
     if (type === voice) return;
     voice = type;
     void prepare(type, true).then((ok) => {
-      if (!ok && useStore.getState().c.switch === type)
+      if (!ok && playing().switch === type)
         useStore
           .getState()
           .toast("Recording unavailable. Playing a synthesized version.");
     });
   }
-  load(useStore.getState().c.switch);
+  load(playing().switch);
   if (cloud)
     void api<{ user: User | null }>("me")
       .then(({ user }) => useStore.setState({ user }))
       .catch(() => {});
   return useStore.subscribe(({ c, id, name, live, volume, muted }) => {
-    load(c.switch);
+    load(playing().switch);
     try {
       localStorage.setItem(
         "clack-v1",

@@ -349,3 +349,85 @@ test("two sounds are compared with one key while typing", async ({ page }) => {
   await expect(chosen).toHaveValue("Cherry MX Red");
   expect(errors).toEqual([]);
 });
+
+test("a build open in the Gallery plays its own switch", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const sound = await watchTakes(page);
+  // The visitor's own keyboard: another switch and no number pad.
+  const own = { ...initial, size: "60%", switch: "Cherry MX Black" };
+  await page.addInitScript((c) => {
+    if (!localStorage.getItem("clack-v1"))
+      localStorage.setItem(
+        "clack-v1",
+        JSON.stringify({ c, volume: 0.65, muted: false }),
+      );
+  }, own);
+  await page.goto("/gallery");
+  await expect(page.locator(".card").first()).toBeVisible();
+  // The list has no keyboard to type on, so it stays silent.
+  await page.keyboard.press("a");
+  await page.waitForTimeout(300);
+  expect(await sound.played()).toEqual([]);
+  const files: string[] = [];
+  page.on("requestfinished", (r) => files.push(new URL(r.url()).pathname));
+  const dialog = page.locator("dialog");
+  for (const [title, type] of [
+    ["Machine Shop", "Cherry MX Blue"],
+    ["Bookkeeper", "Varmilo Miya"],
+  ] as const) {
+    const r = recordings[type]!;
+    await page.getByRole("button", { name: "Open " + title }).click();
+    await expect(dialog.locator("canvas")).toBeVisible();
+    await expect(dialog).toContainText(type);
+    await expect.poll(() => files).toContain(r.file);
+    await expect
+      .poll(async () => {
+        await sound.clear();
+        await page.keyboard.press("a");
+        return sound.played();
+      })
+      .toHaveLength(2);
+    // Space is typed as well: it neither closes the build nor scrolls.
+    for (const [key, group] of [
+      ["a", r.key],
+      ["Numpad5", r.key],
+      ["Space", r.space ?? r.key],
+    ] as const) {
+      await sound.clear();
+      await page.keyboard.press(key);
+      const [press] = await sound.played();
+      expect(
+        group.some((t) => t[0] === press),
+        title + " " + key,
+      ).toBe(true);
+    }
+    // A click in the middle of the U key plays the same sound. A slow machine
+    // draws the board seconds after the dialog opens; until then there is no
+    // key to hit.
+    await expect
+      .poll(async () => {
+        await sound.clear();
+        const box = (await dialog.locator("canvas").boundingBox())!;
+        await page.mouse.click(
+          box.x + box.width * 0.375,
+          box.y + box.height * 0.52,
+        );
+        return sound.played();
+      })
+      .toHaveLength(2);
+    const [press] = await sound.played();
+    expect(
+      [r.key, r.space ?? [], r.big ?? [], r.enter ?? []]
+        .flat()
+        .some((t) => t[0] === press),
+      title,
+    ).toBe(true);
+    await page.getByLabel("Close").click();
+    await expect(dialog).toHaveCount(0);
+  }
+  // Looking around changes nothing in the visitor's own design.
+  await page.getByRole("link", { name: "Sound Lab" }).click();
+  await expect(page.getByLabel(/^Switches ·/)).toHaveValue("Cherry MX Black");
+  expect(errors).toEqual([]);
+});

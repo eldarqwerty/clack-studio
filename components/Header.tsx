@@ -83,7 +83,10 @@ export default function Header() {
         !e.ctrlKey &&
         !e.altKey &&
         !editable(e.target) &&
-        !document.querySelector("dialog[open]")
+        // Only a keyboard on the screen sounds. A dialog covers the page, but
+        // the Gallery shows a build of its own in one.
+        document.querySelector(".board") &&
+        (useStore.getState().shown || !document.querySelector("dialog[open]"))
       )
         keyDown(e.code);
       if (e.key === "Escape") set(false);
