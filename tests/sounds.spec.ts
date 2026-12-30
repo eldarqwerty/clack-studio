@@ -402,14 +402,20 @@ test("a build open in the Gallery plays its own switch", async ({ page }) => {
         title + " " + key,
       ).toBe(true);
     }
-    // A click on the board, in the middle of the U key, plays the same sound.
-    await sound.clear();
-    const box = (await dialog.locator("canvas").boundingBox())!;
-    await page.mouse.click(
-      box.x + box.width * 0.386,
-      box.y + box.height * 0.508,
-    );
-    await expect.poll(async () => (await sound.played()).length).toBe(2);
+    // A click in the middle of the U key plays the same sound. A slow machine
+    // draws the board seconds after the dialog opens; until then there is no
+    // key to hit.
+    await expect
+      .poll(async () => {
+        await sound.clear();
+        const box = (await dialog.locator("canvas").boundingBox())!;
+        await page.mouse.click(
+          box.x + box.width * 0.375,
+          box.y + box.height * 0.52,
+        );
+        return sound.played();
+      })
+      .toHaveLength(2);
     const [press] = await sound.played();
     expect(
       [r.key, r.space ?? [], r.big ?? [], r.enter ?? []]
